@@ -1,6 +1,6 @@
 param(
-    [string]$RunAtVietnam = '2026-12-09 00:20',
-    [string]$Email = 'hoaan17@gmail.com'
+    [string]$RunAtVietnam = '2026-12-09 00:27',
+    [string]$Email = 'hoaan176@gmail.com'
 )
 $ErrorActionPreference = 'Stop'
 $region = 'us-east-1'
@@ -22,7 +22,7 @@ function Assert-TimeRemaining {
 if ((Invoke-AwsCli @('sts','get-caller-identity','--query','Account','--output','text')) -ne $account) {
     throw 'Wrong AWS account.'
 }
-$topic = Invoke-AwsCli @('sns','create-topic','--name','nt542-audit-hoaan17','--query','TopicArn','--output','text')
+$topic = Invoke-AwsCli @('sns','create-topic','--name','nt542-audit-hoaan176','--query','TopicArn','--output','text')
 function Get-Subscription {
     $raw = Invoke-AwsCli @('sns','list-subscriptions-by-topic','--topic-arn',$topic,'--output','json')
     return (($raw -join "`n") | ConvertFrom-Json).Subscriptions | Where-Object { $_.Protocol -eq 'email' -and $_.Endpoint -eq $Email } | Select-Object -First 1
