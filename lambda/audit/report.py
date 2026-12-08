@@ -1,5 +1,4 @@
 """Gửi một email audit cho mỗi lần Lambda tổng hợp kết quả."""
-import json
 import os
 
 CONTROL_NAMES = {
@@ -22,20 +21,22 @@ def send_report(ses, counts, rows):
             evidence += "."
         issues.append(f"- [{status}] {control}: {CONTROL_NAMES.get(control, control)}\n"
                       f"  {label}: {resource}\n  {evidence}")
-    data = {
-        "result": "Canh bao" if issues else "Ket qua",
-        "region": os.environ["AWS_REGION"],
-        "total": sum(counts.values()),
-        "passed": counts.get("PASS", 0),
-        "failed": counts.get("FAIL", 0),
-        "errors": counts.get("ERROR", 0),
-        "manual": counts.get("MANUAL", 0),
-        "issues": "\n".join(issues) or "Khong co.",
-    }
-    response = ses.send_templated_email(
+    title = "AWS CIS Audit - " + ("Canh bao" if issues else "Ket qua")
+    total = sum(counts.values())
+    details = "\n".join(issues) or "Khong co."
+    body = (
+        f"{title}\n\nRegion: {os.environ['AWS_REGION']}\n"
+        f"Tong so control: {total}\n"
+        f"PASS: {counts.get('PASS', 0)} | FAIL: {counts.get('FAIL', 0)} | "
+        f"ERROR: {counts.get('ERROR', 0)} | MANUAL: {counts.get('MANUAL', 0)}\n\n"
+        f"Cac control can xu ly:\n{details}"
+    )
+    response = ses.send_email(
         Source=os.environ["SENDER"],
         Destination={"ToAddresses": [os.environ["RECIPIENT"]]},
-        Template=os.environ["AUDIT_TEMPLATE"],
-        TemplateData=json.dumps(data, ensure_ascii=False),
+        Message={
+            "Subject": {"Data": title, "Charset": "UTF-8"},
+            "Body": {"Text": {"Data": body, "Charset": "UTF-8"}},
+        },
     )
-    return {"ses_message_id": response["MessageId"], "total": data["total"]}
+    return {"ses_message_id": response["MessageId"], "total": total}
