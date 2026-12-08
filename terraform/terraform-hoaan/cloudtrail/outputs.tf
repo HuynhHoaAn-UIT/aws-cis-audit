@@ -3,5 +3,5 @@ output "trail_arn" {
 }
 
 output "log_bucket" {
-  value = aws_s3_bucket.logs.id
+  value = local.log_bucket
 }

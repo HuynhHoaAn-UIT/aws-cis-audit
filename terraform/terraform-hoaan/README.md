@@ -23,3 +23,7 @@ aws cloudtrail get-trail-status --name $trail --region $region --query 'IsLoggin
 Kết quả mong đợi lần lượt là `[true, true]`, `null` và `true`. RDS đạt 3.2.1 và 3.2.2. CloudTrail ghi management events vào S3 dùng SSE-S3, nên trail thiếu customer managed KMS key theo 4.5. Nếu luồng remediation đang bật, nó có thể sửa trail trước lúc kiểm tra.
 
 Lab tạo VPC riêng và hai subnet riêng cho RDS. Khi dọn lab, RDS sẽ bị xóa mà không tạo snapshot cuối. Bucket giữ log và cần trống trước khi Terraform có thể xóa bucket.
+
+### Dùng VPC và bucket đã có trong AWS Academy
+
+Truyền `existing_subnet_ids` (ít nhất hai subnet cùng VPC, khác AZ) và `existing_log_bucket` qua biến Terraform. Chỉ dùng bucket riêng của lab: module quản lý bucket policy cho trail, cấu hình SSE-S3 và chặn public access. Bucket được cung cấp bên ngoài vẫn tồn tại sau destroy. Với state từ lần apply lỗi, kiểm tra ID trước khi bỏ liên kết resource bucket cũ khỏi state. Giữ state hiện tại và tạo plan mới.

@@ -14,11 +14,13 @@ provider "aws" {
 }
 
 module "rds" {
-  source     = "./rds"
-  identifier = "${var.lab_name}-db"
+  source              = "./rds"
+  existing_subnet_ids = var.existing_subnet_ids
+  identifier          = "${var.lab_name}-db"
 }
 
 module "cloudtrail" {
-  source     = "./cloudtrail"
-  trail_name = "${var.lab_name}-trail"
+  source              = "./cloudtrail"
+  existing_log_bucket = var.existing_log_bucket
+  trail_name          = "${var.lab_name}-trail"
 }
