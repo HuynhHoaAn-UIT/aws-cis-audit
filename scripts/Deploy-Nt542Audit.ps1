@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$Sender,
     [string]$Recipient,
-    [string]$RoleArn
+    [string]$RoleArn,
+    [string]$TopicArn
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Recipient) { $Recipient = $Sender }
@@ -38,6 +39,7 @@ try {
     $envFile = Join-Path $tmp.FullName 'environment.json'
     $config = @{Variables=@{SENDER=$Sender; RECIPIENT=$Recipient; DB_ID='hoaan-cis-db';
         TRAIL_ARN="arn:aws:cloudtrail:${region}:${account}:trail/hoaan-cis-trail"}}
+    if ($TopicArn) { $config.Variables.AUDIT_TOPIC_ARN = $TopicArn }
     [IO.File]::WriteAllText($envFile, ($config | ConvertTo-Json -Depth 3))
 
     $existing = Run-Aws @('lambda','list-functions','--query',"Functions[?FunctionName=='$name'].FunctionName",'--output','text')

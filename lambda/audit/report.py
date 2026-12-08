@@ -8,7 +8,7 @@ CONTROL_NAMES = {
 }
 
 
-def send_report(ses, counts, rows):
+def send_report(client, counts, rows, topic_arn=None):
     issues = []
     for control, status, resource, evidence in rows:
         if status == "PASS":
@@ -31,7 +31,10 @@ def send_report(ses, counts, rows):
         f"ERROR: {counts.get('ERROR', 0)} | MANUAL: {counts.get('MANUAL', 0)}\n\n"
         f"Cac control can xu ly:\n{details}"
     )
-    response = ses.send_email(
+    if topic_arn:
+        response = client.publish(TopicArn=topic_arn, Subject=title, Message=body)
+        return {"sns_message_id": response["MessageId"], "total": total}
+    response = client.send_email(
         Source=os.environ["SENDER"],
         Destination={"ToAddresses": [os.environ["RECIPIENT"]]},
         Message={
