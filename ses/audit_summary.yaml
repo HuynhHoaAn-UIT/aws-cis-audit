@@ -1,16 +1,38 @@
-AuditMail:
-  Type: AWS::SES::Template
-  Properties:
-    Template:
-      TemplateName: !Sub '${AWS::StackName}-audit'
-      SubjectPart: 'AWS CIS Audit - {{result}}'
-      TextPart: |
-        AWS CIS Audit - {{result}}
-        Thời điểm: {{when}}
-        Trigger: {{mode}}
+AWSTemplateFormatVersion: '2010-09-09'
+Description: SES email templates for CIS audit and verified CloudTrail remediation
+Resources:
+  AuditMail:
+    Type: AWS::SES::Template
+    Properties:
+      Template:
+        TemplateName: !Sub '${AWS::StackName}-audit'
+        SubjectPart: 'AWS CIS Audit - {{result}}'
+        TextPart: |
+          AWS CIS Audit - {{result}}
 
-        Tổng số control: {{total}}
-        PASS: {{passed}} | FAIL: {{failed}} | ERROR: {{errors}} | MANUAL: {{manual}}
+          Region: {{region}}
+          Tong so control: {{total}}
+          PASS: {{passed}} | FAIL: {{failed}} | ERROR: {{errors}} | MANUAL: {{manual}}
 
-        Các mục cần kiểm tra
-        {{issues}}
+          Cac control can xu ly:
+          {{issues}}
+  RemediationMail:
+    Type: AWS::SES::Template
+    Properties:
+      Template:
+        TemplateName: !Sub '${AWS::StackName}-remediation'
+        SubjectPart: '[AUTO-REMEDIATED] AWS CIS 4.5 - CloudTrail'
+        TextPart: |
+          AWS CIS 4.5 - Da tu dong khac phuc
+
+          Region: {{region}}
+          Trail: {{trail}}
+          Truoc: FAIL | KmsKeyId: {{before}}
+          Sau: PASS | KmsKeyId: {{after}}
+
+          Da xac nhan cau hinh bang GetTrail. Khoa ap dung cho log moi.
+Outputs:
+  AuditTemplate:
+    Value: !Ref AuditMail
+  RemediationTemplate:
+    Value: !Ref RemediationMail

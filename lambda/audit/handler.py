@@ -68,8 +68,6 @@ def handler(event, context):
         log("control_result", control=control, status=status, resource=resource_id, evidence=note)
     counts = Counter(row[1] for row in rows)
     log("audit_summary", total=len(rows), counts=dict(counts))
-    details = "\n".join(f"[{s}] {c} | {r} | {n}" for c, s, r, n in rows)
-    result = send_report(boto3.client("ses"), mode, event.get("scheduled_time") or event["time"],
-                         counts, details)
+    result = send_report(boto3.client("ses"), counts, rows)
     log("ses_accepted", message_id=result["ses_message_id"])
     return result
