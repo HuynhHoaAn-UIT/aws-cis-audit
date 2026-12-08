@@ -1,0 +1,24 @@
+ElbEvents:
+  Type: AWS::Events::Rule
+  Properties:
+    EventBusName: default
+    State: ENABLED
+    EventPattern:
+      source: [aws.elasticloadbalancing]
+      detail-type: [AWS API Call via CloudTrail]
+      detail:
+        eventSource: [elasticloadbalancing.amazonaws.com]
+        eventName:
+          - CreateLoadBalancer
+          - ModifyLoadBalancerAttributes
+        errorCode: [{exists: false}]
+    Targets:
+      - Id: Audit
+        Arn: !Ref AuditFunctionArn
+ElbInvoke:
+  Type: AWS::Lambda::Permission
+  Properties:
+    Action: lambda:InvokeFunction
+    FunctionName: !Ref AuditFunctionArn
+    Principal: events.amazonaws.com
+    SourceArn: !GetAtt ElbEvents.Arn

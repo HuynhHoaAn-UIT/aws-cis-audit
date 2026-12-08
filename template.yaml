@@ -1,0 +1,249 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Regional EventBridge triggers for an existing CIS audit Lambda
+Parameters:
+  AuditFunctionArn:
+    Type: String
+    Description: ARN of an existing audit Lambda in this region
+  SchedulerRoleArn:
+    Type: String
+    Description: Existing execution role assumed by scheduler.amazonaws.com with lambda:InvokeFunction on the target
+  DbId:
+    Type: String
+    Description: RDS DB instance identifier for this lab
+  DailyAuditEnabled:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+Conditions:
+  UseDailyAudit: !Equals [!Ref DailyAuditEnabled, 'true']
+Resources:
+  # eventbridge/cloudtrail_events.yaml
+  CloudTrailEvents:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: default
+      State: ENABLED
+      EventPattern:
+        source: [aws.cloudtrail]
+        detail-type: [AWS API Call via CloudTrail]
+        detail:
+          eventSource: [cloudtrail.amazonaws.com]
+          eventName:
+            - CreateTrail
+            - UpdateTrail
+            - DeleteTrail
+            - StartLogging
+            - StopLogging
+            - PutEventSelectors
+          errorCode: [{exists: false}]
+      Targets:
+        - Id: Audit
+          Arn: !Ref AuditFunctionArn
+  CloudTrailInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuditFunctionArn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt CloudTrailEvents.Arn
+  # eventbridge/cloudwatch_events.yaml
+  CloudWatchEvents:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: default
+      State: ENABLED
+      EventPattern:
+        source: [aws.cloudwatch]
+        detail-type: [AWS API Call via CloudTrail]
+        detail:
+          eventSource: [monitoring.amazonaws.com]
+          eventName:
+            - PutMetricAlarm
+            - DeleteAlarms
+            - EnableAlarmActions
+            - DisableAlarmActions
+          errorCode: [{exists: false}]
+      Targets:
+        - Id: Audit
+          Arn: !Ref AuditFunctionArn
+  CloudWatchInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuditFunctionArn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt CloudWatchEvents.Arn
+  # eventbridge/cloudwatch_logs_events.yaml
+  CloudWatchLogsEvents:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: default
+      State: ENABLED
+      EventPattern:
+        source: [aws.logs]
+        detail-type: [AWS API Call via CloudTrail]
+        detail:
+          eventSource: [logs.amazonaws.com]
+          eventName:
+            - PutMetricFilter
+            - DeleteMetricFilter
+          errorCode: [{exists: false}]
+      Targets:
+        - Id: Audit
+          Arn: !Ref AuditFunctionArn
+  CloudWatchLogsInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuditFunctionArn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt CloudWatchLogsEvents.Arn
+  # eventbridge/daily_audit.yaml
+  DailyAudit:
+    Type: AWS::Scheduler::Schedule
+    Condition: UseDailyAudit
+    Properties:
+      ScheduleExpression: 'cron(0 15 * * ? *)'
+      ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      State: ENABLED
+      Target:
+        Arn: !Ref AuditFunctionArn
+        RoleArn: !Ref SchedulerRoleArn
+        Input: '{"mode":"scheduled","scheduled_time":"<aws.scheduler.scheduled-time>","schedule_arn":"<aws.scheduler.schedule-arn>"}'
+  # eventbridge/ec2_events.yaml
+  Ec2Events:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: default
+      State: ENABLED
+      EventPattern:
+        source: [aws.ec2]
+        detail-type: [AWS API Call via CloudTrail]
+        detail:
+          eventSource: [ec2.amazonaws.com]
+          eventName:
+            - EnableEbsEncryptionByDefault
+            - DisableEbsEncryptionByDefault
+            - CreateSecurityGroup
+            - AuthorizeSecurityGroupIngress
+            - RevokeSecurityGroupIngress
+            - AuthorizeSecurityGroupEgress
+            - RevokeSecurityGroupEgress
+            - ModifySecurityGroupRules
+            - RunInstances
+            - ModifyInstanceMetadataOptions
+          errorCode: [{exists: false}]
+      Targets:
+        - Id: Audit
+          Arn: !Ref AuditFunctionArn
+  Ec2Invoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuditFunctionArn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Ec2Events.Arn
+  # eventbridge/elb_events.yaml
+  ElbEvents:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: default
+      State: ENABLED
+      EventPattern:
+        source: [aws.elasticloadbalancing]
+        detail-type: [AWS API Call via CloudTrail]
+        detail:
+          eventSource: [elasticloadbalancing.amazonaws.com]
+          eventName:
+            - CreateLoadBalancer
+            - ModifyLoadBalancerAttributes
+          errorCode: [{exists: false}]
+      Targets:
+        - Id: Audit
+          Arn: !Ref AuditFunctionArn
+  ElbInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuditFunctionArn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt ElbEvents.Arn
+  # eventbridge/rds_events.yaml
+  RdsEvents:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: default
+      State: ENABLED
+      EventPattern:
+        source: [aws.rds]
+        detail-type: [RDS DB Instance Event]
+        detail:
+          SourceIdentifier: [!Ref DbId]
+      Targets:
+        - Id: Audit
+          Arn: !Ref AuditFunctionArn
+  RdsInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuditFunctionArn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RdsEvents.Arn
+  # eventbridge/s3_events.yaml
+  S3Events:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: default
+      State: ENABLED
+      EventPattern:
+        source: [aws.s3]
+        detail-type: [AWS API Call via CloudTrail]
+        detail:
+          eventSource: [s3.amazonaws.com]
+          eventName:
+            - CreateBucket
+            - PutBucketPolicy
+            - DeleteBucketPolicy
+            - PutBucketVersioning
+            - PutBucketLogging
+            - PutBucketPublicAccessBlock
+            - DeleteBucketPublicAccessBlock
+            - PutPublicAccessBlock
+            - DeletePublicAccessBlock
+          errorCode: [{exists: false}]
+      Targets:
+        - Id: Audit
+          Arn: !Ref AuditFunctionArn
+  S3Invoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuditFunctionArn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt S3Events.Arn
+  # eventbridge/securityhub_events.yaml
+  SecurityHubEvents:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: default
+      State: ENABLED
+      EventPattern:
+        source: [aws.securityhub]
+        detail-type: [AWS API Call via CloudTrail]
+        detail:
+          eventSource: [securityhub.amazonaws.com]
+          eventName:
+            - EnableSecurityHub
+            - DisableSecurityHub
+          errorCode: [{exists: false}]
+      Targets:
+        - Id: Audit
+          Arn: !Ref AuditFunctionArn
+  SecurityHubInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuditFunctionArn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt SecurityHubEvents.Arn

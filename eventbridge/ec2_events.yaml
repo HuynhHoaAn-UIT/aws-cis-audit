@@ -1,0 +1,32 @@
+Ec2Events:
+  Type: AWS::Events::Rule
+  Properties:
+    EventBusName: default
+    State: ENABLED
+    EventPattern:
+      source: [aws.ec2]
+      detail-type: [AWS API Call via CloudTrail]
+      detail:
+        eventSource: [ec2.amazonaws.com]
+        eventName:
+          - EnableEbsEncryptionByDefault
+          - DisableEbsEncryptionByDefault
+          - CreateSecurityGroup
+          - AuthorizeSecurityGroupIngress
+          - RevokeSecurityGroupIngress
+          - AuthorizeSecurityGroupEgress
+          - RevokeSecurityGroupEgress
+          - ModifySecurityGroupRules
+          - RunInstances
+          - ModifyInstanceMetadataOptions
+        errorCode: [{exists: false}]
+    Targets:
+      - Id: Audit
+        Arn: !Ref AuditFunctionArn
+Ec2Invoke:
+  Type: AWS::Lambda::Permission
+  Properties:
+    Action: lambda:InvokeFunction
+    FunctionName: !Ref AuditFunctionArn
+    Principal: events.amazonaws.com
+    SourceArn: !GetAtt Ec2Events.Arn

@@ -1,0 +1,20 @@
+RdsEvents:
+  Type: AWS::Events::Rule
+  Properties:
+    EventBusName: default
+    State: ENABLED
+    EventPattern:
+      source: [aws.rds]
+      detail-type: [RDS DB Instance Event]
+      detail:
+        SourceIdentifier: [!Ref DbId]
+    Targets:
+      - Id: Audit
+        Arn: !Ref AuditFunctionArn
+RdsInvoke:
+  Type: AWS::Lambda::Permission
+  Properties:
+    Action: lambda:InvokeFunction
+    FunctionName: !Ref AuditFunctionArn
+    Principal: events.amazonaws.com
+    SourceArn: !GetAtt RdsEvents.Arn

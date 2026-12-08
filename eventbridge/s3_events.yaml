@@ -1,0 +1,31 @@
+S3Events:
+  Type: AWS::Events::Rule
+  Properties:
+    EventBusName: default
+    State: ENABLED
+    EventPattern:
+      source: [aws.s3]
+      detail-type: [AWS API Call via CloudTrail]
+      detail:
+        eventSource: [s3.amazonaws.com]
+        eventName:
+          - CreateBucket
+          - PutBucketPolicy
+          - DeleteBucketPolicy
+          - PutBucketVersioning
+          - PutBucketLogging
+          - PutBucketPublicAccessBlock
+          - DeleteBucketPublicAccessBlock
+          - PutPublicAccessBlock
+          - DeletePublicAccessBlock
+        errorCode: [{exists: false}]
+    Targets:
+      - Id: Audit
+        Arn: !Ref AuditFunctionArn
+S3Invoke:
+  Type: AWS::Lambda::Permission
+  Properties:
+    Action: lambda:InvokeFunction
+    FunctionName: !Ref AuditFunctionArn
+    Principal: events.amazonaws.com
+    SourceArn: !GetAtt S3Events.Arn

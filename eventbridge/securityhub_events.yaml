@@ -1,0 +1,24 @@
+SecurityHubEvents:
+  Type: AWS::Events::Rule
+  Properties:
+    EventBusName: default
+    State: ENABLED
+    EventPattern:
+      source: [aws.securityhub]
+      detail-type: [AWS API Call via CloudTrail]
+      detail:
+        eventSource: [securityhub.amazonaws.com]
+        eventName:
+          - EnableSecurityHub
+          - DisableSecurityHub
+        errorCode: [{exists: false}]
+    Targets:
+      - Id: Audit
+        Arn: !Ref AuditFunctionArn
+SecurityHubInvoke:
+  Type: AWS::Lambda::Permission
+  Properties:
+    Action: lambda:InvokeFunction
+    FunctionName: !Ref AuditFunctionArn
+    Principal: events.amazonaws.com
+    SourceArn: !GetAtt SecurityHubEvents.Arn

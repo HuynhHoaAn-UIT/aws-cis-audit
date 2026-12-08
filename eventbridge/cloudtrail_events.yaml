@@ -1,0 +1,28 @@
+CloudTrailEvents:
+  Type: AWS::Events::Rule
+  Properties:
+    EventBusName: default
+    State: ENABLED
+    EventPattern:
+      source: [aws.cloudtrail]
+      detail-type: [AWS API Call via CloudTrail]
+      detail:
+        eventSource: [cloudtrail.amazonaws.com]
+        eventName:
+          - CreateTrail
+          - UpdateTrail
+          - DeleteTrail
+          - StartLogging
+          - StopLogging
+          - PutEventSelectors
+        errorCode: [{exists: false}]
+    Targets:
+      - Id: Audit
+        Arn: !Ref AuditFunctionArn
+CloudTrailInvoke:
+  Type: AWS::Lambda::Permission
+  Properties:
+    Action: lambda:InvokeFunction
+    FunctionName: !Ref AuditFunctionArn
+    Principal: events.amazonaws.com
+    SourceArn: !GetAtt CloudTrailEvents.Arn

@@ -1,0 +1,24 @@
+CloudWatchLogsEvents:
+  Type: AWS::Events::Rule
+  Properties:
+    EventBusName: default
+    State: ENABLED
+    EventPattern:
+      source: [aws.logs]
+      detail-type: [AWS API Call via CloudTrail]
+      detail:
+        eventSource: [logs.amazonaws.com]
+        eventName:
+          - PutMetricFilter
+          - DeleteMetricFilter
+        errorCode: [{exists: false}]
+    Targets:
+      - Id: Audit
+        Arn: !Ref AuditFunctionArn
+CloudWatchLogsInvoke:
+  Type: AWS::Lambda::Permission
+  Properties:
+    Action: lambda:InvokeFunction
+    FunctionName: !Ref AuditFunctionArn
+    Principal: events.amazonaws.com
+    SourceArn: !GetAtt CloudWatchLogsEvents.Arn

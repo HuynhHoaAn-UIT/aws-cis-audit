@@ -1,0 +1,26 @@
+CloudWatchEvents:
+  Type: AWS::Events::Rule
+  Properties:
+    EventBusName: default
+    State: ENABLED
+    EventPattern:
+      source: [aws.cloudwatch]
+      detail-type: [AWS API Call via CloudTrail]
+      detail:
+        eventSource: [monitoring.amazonaws.com]
+        eventName:
+          - PutMetricAlarm
+          - DeleteAlarms
+          - EnableAlarmActions
+          - DisableAlarmActions
+        errorCode: [{exists: false}]
+    Targets:
+      - Id: Audit
+        Arn: !Ref AuditFunctionArn
+CloudWatchInvoke:
+  Type: AWS::Lambda::Permission
+  Properties:
+    Action: lambda:InvokeFunction
+    FunctionName: !Ref AuditFunctionArn
+    Principal: events.amazonaws.com
+    SourceArn: !GetAtt CloudWatchEvents.Arn

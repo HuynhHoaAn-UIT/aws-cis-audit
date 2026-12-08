@@ -1,0 +1,12 @@
+DailyAudit:
+  Type: AWS::Scheduler::Schedule
+  Condition: UseDailyAudit
+  Properties:
+    ScheduleExpression: 'cron(0 15 * * ? *)'
+    ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+    FlexibleTimeWindow: {Mode: 'OFF'}
+    State: ENABLED
+    Target:
+      Arn: !Ref AuditFunctionArn
+      RoleArn: !Ref SchedulerRoleArn
+      Input: '{"mode":"scheduled","scheduled_time":"<aws.scheduler.scheduled-time>","schedule_arn":"<aws.scheduler.schedule-arn>"}'
