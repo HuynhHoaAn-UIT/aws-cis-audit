@@ -1,24 +1,28 @@
+[CmdletBinding(DefaultParameterSetName='Relative')]
 param(
-    [string]$RunAtVietnam = '2026-12-09 00:27',
+    [Parameter(Mandatory,ParameterSetName='Fixed')][string]$RunAtVietnam,
+    [Parameter(ParameterSetName='Relative')][ValidateRange(2,1440)][int]$InMinutes = 5,
     [string]$Email = 'hoaan176@gmail.com'
 )
 $ErrorActionPreference = 'Stop'
 $region = 'us-east-1'
 $account = '841502303434'
 $fn = 'nt542-cis-audit'
-$when = [DateTimeOffset]::ParseExact("$RunAtVietnam +07:00", 'yyyy-MM-dd HH:mm zzz', [Globalization.CultureInfo]::InvariantCulture)
-$utc = $when.UtcDateTime
-$rule = 'nt542-audit-' + $utc.ToString('yyyyMMdd-HHmm')
+$when = $null
+if ($RunAtVietnam) {
+    $when = [DateTimeOffset]::ParseExact("$RunAtVietnam +07:00", 'yyyy-MM-dd HH:mm zzz', [Globalization.CultureInfo]::InvariantCulture)
+}
 function Invoke-AwsCli([string[]]$CliArgs) {
     $outputLines = & aws @CliArgs --region $region --no-cli-pager
     if ($LASTEXITCODE -ne 0) { throw "AWS CLI failed: $($CliArgs[0..1] -join ' ')" }
     return $outputLines
 }
 function Assert-TimeRemaining {
-    if ([DateTimeOffset]::UtcNow -ge $when) {
+    if ($null -ne $when -and [DateTimeOffset]::UtcNow -ge $when) {
         throw "Scheduled time $RunAtVietnam (Vietnam) has passed. Supply a future -RunAtVietnam to set the rule."
     }
 }
+Assert-TimeRemaining
 if ((Invoke-AwsCli @('sts','get-caller-identity','--query','Account','--output','text')) -ne $account) {
     throw 'Wrong AWS account.'
 }
@@ -34,11 +38,26 @@ Write-Host "Open $Email and confirm the SNS subscription if requested."
 & (Join-Path $PSScriptRoot 'Deploy-Nt542Audit.ps1') -Sender $Email -TopicArn $topic
 Assert-TimeRemaining
 $deadline = [DateTimeOffset]::UtcNow.AddMinutes(5)
-while ((Get-Subscription).SubscriptionArn -notlike 'arn:aws:sns:*') {
+while ($true) {
+    $subscription = Get-Subscription
+    if ($subscription.SubscriptionArn -like 'arn:aws:sns:*') { break }
+    $status = if ($subscription) { $subscription.SubscriptionArn } else { 'not listed yet' }
+    Write-Host "[$(Get-Date -Format HH:mm:ss)] SNS $Email = $status. Open Gmail (including Spam) and click Confirm subscription."
     Assert-TimeRemaining
     if ([DateTimeOffset]::UtcNow -ge $deadline) { throw 'Confirm the SNS subscription, then rerun before the scheduled time.' }
-    Start-Sleep -Seconds 4
+    Start-Sleep -Seconds 10
 }
+Write-Host "SNS confirmed for $Email."
+if ($null -eq $when) {
+    $now = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(7))
+    $when = $now.AddMinutes($InMinutes)
+    $when = $when.AddTicks(-($when.Ticks % [TimeSpan]::TicksPerMinute))
+    if ($when -lt $now.AddMinutes($InMinutes)) { $when = $when.AddMinutes(1) }
+    $RunAtVietnam = $when.ToString('yyyy-MM-dd HH:mm')
+}
+$utc = $when.UtcDateTime
+$rule = 'nt542-audit-' + $utc.ToString('yyyyMMdd-HHmm')
+Write-Host "Configuring EventBridge for $RunAtVietnam (Vietnam)."
 $expr = "cron($($utc.Minute) $($utc.Hour) $($utc.Day) $($utc.Month) ? $($utc.Year))"
 $fnArn = "arn:aws:lambda:${region}:${account}:function:$fn"
 Assert-TimeRemaining
