@@ -1,3 +1,6 @@
+# Lambda lấy trail và khóa KMS từ TRAIL_ARN và KEY_ARN trong biến môi trường.
+# Nếu trail đã có khóa, Lambda trả về skipped và không gửi email.
+# Sau khi xác nhận khóa mới, Lambda gửi email qua SES bằng mẫu REMEDIATION_TEMPLATE.
 import json
 import os
 
