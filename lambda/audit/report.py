@@ -1,6 +1,8 @@
 """Gửi một email audit cho mỗi lần Lambda tổng hợp kết quả."""
 import os
 
+# CONTROL_NAMES ánh xạ mã tiêu chí sang tên hiển thị trong email.
+# Thêm tên tiêu chí mới vào đây để người nhận biết nội dung cần kiểm tra.
 CONTROL_NAMES = {
     "3.2.1": "RDS storage is encrypted at rest",
     "3.2.2": "RDS Auto Minor Version Upgrade is enabled",
@@ -9,6 +11,7 @@ CONTROL_NAMES = {
 
 
 def send_report(client, counts, rows, topic_arn=None):
+    # Phần tổng hợp đếm mọi kết quả. Phần chi tiết chỉ liệt kê các mục chưa PASS.
     issues = []
     for control, status, resource, evidence in rows:
         if status == "PASS":
@@ -21,6 +24,7 @@ def send_report(client, counts, rows, topic_arn=None):
             evidence += "."
         issues.append(f"- [{status}] {control}: {CONTROL_NAMES.get(control, control)}\n"
                       f"  {label}: {resource}\n  {evidence}")
+    # Sửa tiêu đề ở title và mẫu nội dung email ở body bên dưới.
     title = "AWS CIS Audit - " + ("Canh bao" if issues else "Ket qua")
     total = sum(counts.values())
     details = "\n".join(issues) or "Khong co."
@@ -31,6 +35,7 @@ def send_report(client, counts, rows, topic_arn=None):
         f"ERROR: {counts.get('ERROR', 0)} | MANUAL: {counts.get('MANUAL', 0)}\n\n"
         f"Cac control can xu ly:\n{details}"
     )
+    # handler.py lấy topic_arn từ AUDIT_TOPIC_ARN. Nếu thiếu, hàm sẽ dùng SES.
     if topic_arn:
         response = client.publish(TopicArn=topic_arn, Subject=title, Message=body)
         return {"sns_message_id": response["MessageId"], "total": total}
