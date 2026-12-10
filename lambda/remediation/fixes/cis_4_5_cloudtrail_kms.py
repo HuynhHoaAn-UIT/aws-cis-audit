@@ -1,3 +1,6 @@
+# Nếu trail đã có KmsKeyId, hàm trả về None và giữ nguyên khóa hiện tại.
+# Nếu chưa có, hàm kiểm tra khóa do khách hàng quản lý đang bật, cập nhật
+# cấu hình trail rồi đọc lại để xác nhận ARN của khóa khớp với key_arn.
 import boto3
 
 
