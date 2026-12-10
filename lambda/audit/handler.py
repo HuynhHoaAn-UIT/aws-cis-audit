@@ -1,3 +1,7 @@
+# Điểm vào của Lambda là handler.handler. Khi chạy theo lịch, Lambda xét mọi nhóm.
+# Với sự kiện RDS hoặc CloudTrail, Lambda chỉ xét nhóm có tài nguyên khớp.
+# DB_ID và TRAIL_ARN xác định tài nguyên. ENABLED_CONTROLS lọc các mã cần chạy.
+# Lambda ghi kết quả vào log rồi chuyển dữ liệu cho report.py để gửi báo cáo.
 import json
 import os
 from collections import Counter
