@@ -7,6 +7,12 @@ CONTROL_NAMES = {
     "3.2.1": "RDS storage is encrypted at rest",
     "3.2.2": "RDS Auto Minor Version Upgrade is enabled",
     "4.5": "CloudTrail logs are encrypted with a customer managed KMS key",
+    "3.2.3": "RDS private accessibility (network review required)",
+    "3.2.4": "RDS Multi-AZ (Manual)",
+    "5.3": "Root account usage monitoring (Manual)",
+    "5.4": "IAM policy change monitoring (Manual)",
+    "5.16": "Security Hub is enabled in the audited region",
+    "RDS-EXTRA-01": "RDS deletion protection (project extension, not CIS)",
 }
 
 
