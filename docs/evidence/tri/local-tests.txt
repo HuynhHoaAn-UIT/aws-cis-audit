@@ -1,0 +1,26 @@
+test_broken_or_custom_pipeline_never_passes (test_tri_controls.ControlTests.test_broken_or_custom_pipeline_never_passes) ... ok
+test_missing_filters_is_fail (test_tri_controls.ControlTests.test_missing_filters_is_fail) ... ok
+test_monitoring_complete_pipeline_is_not_full_cis_pass (test_tri_controls.ControlTests.test_monitoring_complete_pipeline_is_not_full_cis_pass) ... ok
+test_rds_flags_and_missing_evidence (test_tri_controls.ControlTests.test_rds_flags_and_missing_evidence) ... ok
+test_registry_ids_unique_and_all_named (test_tri_controls.ControlTests.test_registry_ids_unique_and_all_named) ... ok
+test_securityhub_states (test_tri_controls.ControlTests.test_securityhub_states) ... ok
+test_whitespace_and_quotes_normalization (test_tri_controls.ControlTests.test_whitespace_and_quotes_normalization) ... ok
+test_access_denied_is_error_and_other_group_continues (test_tri_controls.HandlerTests.test_access_denied_is_error_and_other_group_continues) ... ok
+test_event_routing (test_tri_controls.HandlerTests.test_event_routing) ... ok
+test_legacy_defaults_do_not_read_new_services (test_tri_controls.HandlerTests.test_legacy_defaults_do_not_read_new_services) ... ok
+test_missing_target_is_error_not_crash (test_tri_controls.HandlerTests.test_missing_target_is_error_not_crash) ... ok
+test_scheduled_all_six_new_controls_shared_reads (test_tri_controls.HandlerTests.test_scheduled_all_six_new_controls_shared_reads) ... ok
+test_securityhub_sdk_error_classification (test_tri_controls.HandlerTests.test_securityhub_sdk_error_classification) ... ok
+test_ses_report_still_works (test_tri_controls.HandlerTests.test_ses_report_still_works) ... ok
+test_unrelated_event_ignored (test_tri_controls.HandlerTests.test_unrelated_event_ignored) ... ok
+test_inactive_trail_has_no_filters (test_tri_controls.InventoryTests.test_inactive_trail_has_no_filters) ... ok
+test_sdk_pagination_and_pipeline_inventory (test_tri_controls.InventoryTests.test_sdk_pagination_and_pipeline_inventory) ... ok
+test_apply_and_verify_without_apply_immediately (test_tri_controls.RemediationTests.test_apply_and_verify_without_apply_immediately) ... ok
+test_dry_run_default (test_tri_controls.RemediationTests.test_dry_run_default) ... ok
+test_empty_scope_rejected (test_tri_controls.RemediationTests.test_empty_scope_rejected) ... ok
+test_tag_guard_and_idempotency (test_tri_controls.RemediationTests.test_tag_guard_and_idempotency) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 0.139s
+
+OK
