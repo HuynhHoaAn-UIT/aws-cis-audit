@@ -4,6 +4,8 @@
 
 - `local-tests.txt`: output unittest thực thi trên code của nhánh này.
 - `offline-demo.txt`: structured logs và nội dung SNS được mock; không gửi SNS thật.
+- `target-discovery.md`: kết quả API discovery read-only thật và đối chiếu môi trường;
+  tài khoản kết nối chưa khớp tài nguyên nhóm, không phải deployment evidence.
 - Không có ảnh CloudWatch Logs/email SNS thật; không tạo ảnh giả thay thế.
 
 ## Thu bằng chứng sau khi chủ môi trường deploy
