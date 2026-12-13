@@ -1,9 +1,18 @@
-# Để thêm tiêu chí cho RDS hoặc CloudTrail, import module mới rồi thêm vào
-# danh sách "rds" hoặc "trail" bên dưới. Bật mã tiêu chí trong ENABLED_CONTROLS
-# trên Lambda. Nếu thêm dịch vụ mới, cần bổ sung cách đọc tài nguyên ở handler.py.
-from controls import cis_3_2_1_rds_encryption, cis_3_2_2_rds_minor_upgrade, cis_4_5_cloudtrail_kms
+from controls import (
+    cis_3_1_1_s3_tls,
+    cis_3_1_4_s3_bpa,
+    cis_3_2_1_rds_encryption,
+    cis_3_2_2_rds_minor_upgrade,
+    cis_4_5_cloudtrail_kms,
+    cis_6_7_imdsv2,
+)
 
 GROUPS = {
-    "rds": [cis_3_2_1_rds_encryption, cis_3_2_2_rds_minor_upgrade],
+    "s3": [cis_3_1_1_s3_tls, cis_3_1_4_s3_bpa],
+    "ec2": [cis_6_7_imdsv2],
+    "rds": [
+        cis_3_2_1_rds_encryption,
+        cis_3_2_2_rds_minor_upgrade,
+    ],
     "trail": [cis_4_5_cloudtrail_kms],
 }

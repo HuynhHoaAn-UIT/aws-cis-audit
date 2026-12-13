@@ -7,6 +7,15 @@ CONTROL_NAMES = {
     "3.2.1": "RDS storage is encrypted at rest",
     "3.2.2": "RDS Auto Minor Version Upgrade is enabled",
     "4.5": "CloudTrail logs are encrypted with a customer managed KMS key",
+    "3.2.3": "RDS private accessibility (network review required)",
+    "3.2.4": "RDS Multi-AZ (Manual)",
+    "5.3": "Root account usage monitoring (Manual)",
+    "5.4": "IAM policy change monitoring (Manual)",
+    "5.16": "Security Hub is enabled in the audited region",
+    "RDS-EXTRA-01": "RDS deletion protection (project extension, not CIS)",
+    "3.1.1": "S3 Bucket Policy denies non-TLS requests",
+    "3.1.4": "S3 Block Public Access is enabled",
+    "6.7": "EC2 instances require IMDSv2",
 }
 
 
@@ -20,6 +29,10 @@ def send_report(client, counts, rows, topic_arn=None):
         if control == "4.5":
             label = "Trail"
             resource = resource.rsplit("/", 1)[-1]
+        elif control in ("3.1.1", "3.1.4"):
+            label = "Bucket"
+        elif control == "6.7":
+            label = "Instance"
         if evidence == "KmsKeyId is empty":
             evidence += "."
         issues.append(f"- [{status}] {control}: {CONTROL_NAMES.get(control, control)}\n"

@@ -1,0 +1,39 @@
+timestamp,message
+1797171907201,"INIT_START Runtime Version: python:3.12.mainlinev2.v86	Runtime Version ARN: arn:aws:lambda:us-east-1::runtime:9d15a516fef11563a8c452bd8d3fe5a5a120b73013e74783e925235557467534
+"
+1797171907995,"START RequestId: 4308f16e-c58e-4b42-8a6d-26133b7c9aca Version: $LATEST
+"
+1797171907995,"{""request_id"": ""4308f16e-c58e-4b42-8a6d-26133b7c9aca"", ""action"": ""audit_started"", ""mode"": ""scheduled"", ""trigger_ref"": null}
+"
+1797171913372,"{""request_id"": ""4308f16e-c58e-4b42-8a6d-26133b7c9aca"", ""action"": ""control_result"", ""control"": ""3.1.1"", ""status"": ""PASS"", ""resource"": ""cis-audit-bucket-24520364"", ""evidence"": ""DenyNonTLS is true""}
+"
+1797171913372,"{""request_id"": ""4308f16e-c58e-4b42-8a6d-26133b7c9aca"", ""action"": ""control_result"", ""control"": ""3.1.4"", ""status"": ""PASS"", ""resource"": ""cis-audit-bucket-24520364"", ""evidence"": ""BPA={'BlockPublicAcls': True, 'IgnorePublicAcls': True, 'BlockPublicPolicy': True, 'RestrictPublicBuckets': True}""}
+"
+1797171913372,"{""request_id"": ""4308f16e-c58e-4b42-8a6d-26133b7c9aca"", ""action"": ""control_result"", ""control"": ""6.7"", ""status"": ""PASS"", ""resource"": ""i-00c9708ce5cc38186"", ""evidence"": ""HttpTokens=required, HttpEndpoint=enabled""}
+"
+1797171913372,"{""request_id"": ""4308f16e-c58e-4b42-8a6d-26133b7c9aca"", ""action"": ""audit_summary"", ""total"": 3, ""counts"": {""PASS"": 3}}
+"
+1797171913769,"{""request_id"": ""4308f16e-c58e-4b42-8a6d-26133b7c9aca"", ""action"": ""sns_accepted"", ""message_id"": ""9b665cc4-6962-5e32-a02e-3f5cc46b9b0c""}
+"
+1797171913786,"END RequestId: 4308f16e-c58e-4b42-8a6d-26133b7c9aca
+"
+1797171913786,"REPORT RequestId: 4308f16e-c58e-4b42-8a6d-26133b7c9aca	Duration: 5790.21 ms	Billed Duration: 6581 ms	Memory Size: 128 MB	Max Memory Used: 112 MB	Init Duration: 789.87 ms	
+"
+1797172066383,"START RequestId: 605d2a0c-862a-4d68-b852-3b78d9bc07bf Version: $LATEST
+"
+1797172066384,"{""request_id"": ""605d2a0c-862a-4d68-b852-3b78d9bc07bf"", ""action"": ""audit_started"", ""mode"": ""scheduled"", ""trigger_ref"": null}
+"
+1797172067307,"{""request_id"": ""605d2a0c-862a-4d68-b852-3b78d9bc07bf"", ""action"": ""control_result"", ""control"": ""3.1.1"", ""status"": ""FAIL"", ""resource"": ""cis-audit-bucket-24520364"", ""evidence"": ""DenyNonTLS is false (NoSuchBucketPolicy)""}
+"
+1797172067307,"{""request_id"": ""605d2a0c-862a-4d68-b852-3b78d9bc07bf"", ""action"": ""control_result"", ""control"": ""3.1.4"", ""status"": ""FAIL"", ""resource"": ""cis-audit-bucket-24520364"", ""evidence"": ""BPA={'BlockPublicAcls': False, 'IgnorePublicAcls': False, 'BlockPublicPolicy': False, 'RestrictPublicBuckets': False}""}
+"
+1797172067307,"{""request_id"": ""605d2a0c-862a-4d68-b852-3b78d9bc07bf"", ""action"": ""control_result"", ""control"": ""6.7"", ""status"": ""FAIL"", ""resource"": ""i-00c9708ce5cc38186"", ""evidence"": ""HttpTokens=optional, HttpEndpoint=enabled""}
+"
+1797172067307,"{""request_id"": ""605d2a0c-862a-4d68-b852-3b78d9bc07bf"", ""action"": ""audit_summary"", ""total"": 3, ""counts"": {""FAIL"": 3}}
+"
+1797172067623,"{""request_id"": ""605d2a0c-862a-4d68-b852-3b78d9bc07bf"", ""action"": ""sns_accepted"", ""message_id"": ""28b533bd-5074-5049-ba3c-5025fdd7f596""}
+"
+1797172067665,"END RequestId: 605d2a0c-862a-4d68-b852-3b78d9bc07bf
+"
+1797172067665,"REPORT RequestId: 605d2a0c-862a-4d68-b852-3b78d9bc07bf	Duration: 1280.95 ms	Billed Duration: 1281 ms	Memory Size: 128 MB	Max Memory Used: 112 MB	
+"
