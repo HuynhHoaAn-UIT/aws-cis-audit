@@ -14,6 +14,12 @@ CONTROL_NAMES = {
     "5.5": "Ensure CloudTrail configuration changes are monitored",
     "6.4": "Ensure no security groups allow ingress from ::/0 to remote server administration ports",
     "6.5": "Ensure the default security group of every VPC restricts all traffic",
+    "3.2.3": "RDS private accessibility (network review required)",
+    "3.2.4": "RDS Multi-AZ (Manual)",
+    "5.3": "Root account usage monitoring (Manual)",
+    "5.4": "IAM policy change monitoring (Manual)",
+    "5.16": "Security Hub is enabled in the audited region",
+    "RDS-EXTRA-01": "RDS deletion protection (project extension, not CIS)",
 }
 
 

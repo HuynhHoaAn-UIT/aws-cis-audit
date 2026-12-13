@@ -1,5 +1,8 @@
 # AWS CIS Audit · NT542
 
+Lambda audit đăng ký 14 tiêu chí CIS và 1 kiểm tra mở rộng. Mặc định chỉ bật `3.2.1,3.2.2,4.5`. Xem [RDS, Monitoring và Security Hub](docs/tri-submission.md) để cấu hình các mục của Minh Trí. Báo cáo HTML/JSON của Thế Anh chỉ tổng hợp sáu mục 4.1, 4.2, 4.10, 5.5, 6.4 và 6.5. Đối chiếu log và email để xem kết quả của các mục còn lại.
+
+
 Lambda audit dùng entry point **handler.handler** và các module trong **lambda/audit/controls**. Control khai báo **CONTROL_ID**, nhận dữ liệu AWS đã đọc qua **check(resource)** và trả tuple **(control_id, status, resource_id, evidence)**.
 
 ## Kiểm thử offline trên Python 3.12

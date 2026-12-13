@@ -241,7 +241,7 @@ function aws {
             with self.subTest(scenario=scenario):
                 result = self.run_preflight(scenario)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
-                self.assertIn(message, result.stderr)
+                self.assertIn(message, " ".join(result.stderr.replace("|", " ").split()))
                 self.assertNotIn("MOCK_MUTATION_OBSERVED", result.stdout)
 
     def test_approved_role_and_exact_permissions_continue_without_role_mutation(self):

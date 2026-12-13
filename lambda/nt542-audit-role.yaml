@@ -89,6 +89,7 @@ Resources:
                   - logs:DescribeDeliveryDestinations
                   - logs:DescribeDeliveries
                   - cloudwatch:DescribeAlarms
+                  - securityhub:DescribeHub
                 Resource: '*'
                 Condition:
                   StringEquals:
