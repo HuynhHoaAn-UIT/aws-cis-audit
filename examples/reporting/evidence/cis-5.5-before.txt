@@ -1,0 +1,3 @@
+SYNTHETIC EXAMPLE. No real AWS activity.
+CIS 5.5 before fixture
+Trail delivery, five-event metric filter and alarm present. Topic has no confirmed subscription.

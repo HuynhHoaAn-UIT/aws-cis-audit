@@ -119,7 +119,7 @@ class ControlTests(unittest.TestCase):
         ids = [module.CONTROL_ID for checks in GROUPS.values() for module in checks]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(set(ids), set(CONTROL_NAMES))
-        self.assertEqual(len(ids), 9)
+        self.assertEqual(len(ids), 15)
 
 
 class HandlerTests(unittest.TestCase):
@@ -261,6 +261,15 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(collect(REGION), data)
             for stub in stubs.values():
                 stub.assert_no_pending_responses()
+
+    def test_unrelated_alarm_does_not_require_sns_permissions(self):
+        clients = {name: Mock() for name in ("cloudtrail", "logs", "cloudwatch", "sns")}
+        clients["cloudtrail"].describe_trails.return_value = {"trailList": []}
+        clients["cloudwatch"].get_paginator.return_value.paginate.return_value = [
+            {"MetricAlarms": [{"AlarmName": "cpu", "AlarmActions": [TOPIC]}]}]
+        with patch("monitoring_inventory.boto3.client", side_effect=lambda name, **kw: clients[name]):
+            self.assertEqual(collect(REGION)["subscriptions"], {})
+        clients["sns"].get_paginator.assert_not_called()
 
     def test_inactive_trail_has_no_filters(self):
         clients = {name: Mock() for name in ("cloudtrail", "logs", "cloudwatch", "sns")}

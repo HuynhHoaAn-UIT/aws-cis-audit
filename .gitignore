@@ -1,3 +1,8 @@
+# Reproducible local outputs. Source fixtures under examples/reporting stay tracked.
+/artifacts/
+/examples/reporting/reports/
+/examples/reporting/s3-publication-sample.json
+/docs/remediation-samples.json
 __pycache__/
 *.py[cod]
 .venv/

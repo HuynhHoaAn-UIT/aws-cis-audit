@@ -1,0 +1,14 @@
+[
+  {
+    "ParameterKey": "BucketName",
+    "ParameterValue": "nt542-example-report-bucket"
+  },
+  {
+    "ParameterKey": "ReportPrefix",
+    "ParameterValue": "nt542"
+  },
+  {
+    "ParameterKey": "RetentionDays",
+    "ParameterValue": "90"
+  }
+]

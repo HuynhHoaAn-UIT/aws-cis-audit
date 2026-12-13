@@ -1,5 +1,6 @@
 """Read-only regional inventory shared by both monitoring checks."""
 import boto3
+from controls.monitoring_pipeline import alarm_matches
 
 
 def collect(region):
@@ -22,8 +23,12 @@ def collect(region):
     alarms = []
     for page in cloudwatch.get_paginator("describe_alarms").paginate(AlarmTypes=["MetricAlarm"]):
         alarms.extend(page["MetricAlarms"])
+    # Unrelated alarm topics can belong to other accounts. Only query candidate pipelines.
+    metrics = [metric for item in filters for metric in item.get("metricTransformations", [])]
     subscriptions = {}
-    for topic in sorted({topic for alarm in alarms for topic in alarm.get("AlarmActions", [])
+    for topic in sorted({topic for alarm in alarms
+                         if any(alarm_matches(alarm, metric) for metric in metrics)
+                         for topic in alarm.get("AlarmActions", [])
                          if topic.startswith("arn:") and ":sns:" in topic}):
         # A cross-region action needs a client in that SNS topic's region.
         topic_region = topic.split(":")[3]
