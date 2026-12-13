@@ -1,0 +1,8 @@
+{
+  "FunctionName": "nt542-fixture-42-observer",
+  "ControlId": "4.2",
+  "TrailName": "fixture-cloudtrail",
+  "ExecutionMode": "audit-only",
+  "EnableAuditEvents": "true",
+  "ArtifactBucket": "nt542-fixture-artifacts"
+}

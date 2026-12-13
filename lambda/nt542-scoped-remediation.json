@@ -1,0 +1,828 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "NT542 scoped remediation for one control and one regional resource. EventBridge writes require explicit opt-in.",
+  "Parameters": {
+    "FunctionName": {
+      "Type": "String",
+      "Description": "Dedicated Lambda name for one control, resource and mode",
+      "AllowedPattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "ControlId": {
+      "Type": "String",
+      "Description": "Assigned control",
+      "Default": "4.2",
+      "AllowedValues": ["4.2", "6.4", "6.5"]
+    },
+    "TrailName": {
+      "Type": "String",
+      "Description": "CloudTrail name in this account and Home Region for 4.2",
+      "Default": "",
+      "AllowedPattern": "^$|^[A-Za-z0-9][A-Za-z0-9_.-]{1,126}[A-Za-z0-9]$"
+    },
+    "SecurityGroupId": {
+      "Type": "String",
+      "Description": "Exact security group ID for 6.4 or 6.5",
+      "Default": "",
+      "AllowedPattern": "^$|^sg-([0-9a-f]{8}|[0-9a-f]{17})$"
+    },
+    "ExecutionMode": {
+      "Type": "String",
+      "Description": "Writer permission is available only in remediate mode",
+      "Default": "audit-only",
+      "AllowedValues": ["audit-only", "dry-run", "remediate"]
+    },
+    "EnableAuditEvents": {
+      "Type": "String",
+      "Description": "Opt in to read-only EventBridge routing",
+      "Default": "false",
+      "AllowedValues": ["true", "false"]
+    },
+    "EnableRemediationEvents": {
+      "Type": "String",
+      "Description": "Explicit opt-in to allow approved EventBridge events to invoke the scoped writer",
+      "Default": "false",
+      "AllowedValues": ["true", "false"]
+    },
+    "ManagementPorts": {
+      "Type": "String",
+      "Description": "Reviewed comma-separated management ports for 6.4",
+      "Default": "",
+      "AllowedPattern": "^$|^[0-9]{1,5}(,[0-9]{1,5})*$"
+    },
+    "ManagementPathReviewed": {
+      "Type": "String",
+      "Description": "Owner reviewed the exact group and management access for 6.4",
+      "Default": "false",
+      "AllowedValues": ["true", "false"]
+    },
+    "AdditionalWriterRoleArns": {
+      "Type": "String",
+      "Description": "Same-account writer role ARNs for event suppression, comma separated",
+      "Default": "",
+      "AllowedPattern": "^$|^arn:aws(?:-[a-z0-9-]+)?:iam::[0-9]{12}:role/[A-Za-z0-9_+=.@/-]+(?:,arn:aws(?:-[a-z0-9-]+)?:iam::[0-9]{12}:role/[A-Za-z0-9_+=.@/-]+)*$"
+    },
+    "ArtifactBucket": {
+      "Type": "String",
+      "Description": "Existing ZIP artifact bucket in the stack Region",
+      "AllowedPattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+    },
+    "ArtifactKey": {
+      "Type": "String",
+      "Description": "ZIP object key containing the artifact SHA-256",
+      "AllowedPattern": "^[A-Za-z0-9/_-]+/[a-f0-9]{64}\\.zip$"
+    },
+    "TimeoutSeconds": {
+      "Type": "Number",
+      "Default": 180,
+      "MinValue": 45,
+      "MaxValue": 900
+    },
+    "TopicName": {
+      "Type": "String",
+      "Description": "Optional same-account standard SNS topic for direct invocation",
+      "Default": "",
+      "AllowedPattern": "^$|^[A-Za-z0-9_-]{1,256}$"
+    },
+    "Sender": {
+      "Type": "String",
+      "Description": "Optional verified SES sender",
+      "Default": "",
+      "AllowedPattern": "^$|^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+    },
+    "ReportUploadEnabled": {"Type": "String", "Default": "false", "AllowedValues": ["true", "false"]},
+    "ReportBucket": {"Type": "String", "Default": "", "AllowedPattern": "^$|^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"},
+    "ReportPrefix": {"Type": "String", "Default": "nt542", "AllowedPattern": "^[a-z0-9][a-z0-9_-]{0,31}(/[a-z0-9][a-z0-9_-]{0,31}){0,3}$"},
+    "Recipient": {
+      "Type": "String",
+      "Description": "Optional authorized SES recipient",
+      "Default": "",
+      "AllowedPattern": "^$|^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+    }
+  },
+  "Rules": {
+    "RequireReportBucket": {
+      "RuleCondition": {"Fn::Equals": [{"Ref": "ReportUploadEnabled"}, "true"]},
+      "Assertions": [{
+        "Assert": {"Fn::Not": [{"Fn::Equals": [{"Ref": "ReportBucket"}, ""]}]},
+        "AssertDescription": "Approve an exact bucket before enabling report writes."
+      }]
+    },
+    "ExactlyOneTarget": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::And": [
+                  {
+                    "Fn::Equals": [
+                      {"Ref": "ControlId"},
+                      "4.2"
+                    ]
+                  },
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {"Ref": "TrailName"},
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Fn::Equals": [
+                      {"Ref": "SecurityGroupId"},
+                      ""
+                    ]
+                  }
+                ]
+              },
+              {
+                "Fn::And": [
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {"Ref": "ControlId"},
+                          "4.2"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Fn::Equals": [
+                      {"Ref": "TrailName"},
+                      ""
+                    ]
+                  },
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {"Ref": "SecurityGroupId"},
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Set only TrailName for 4.2 or only SecurityGroupId for 6.4 and 6.5."
+        }
+      ]
+    },
+    "ReadOnlyEventRouting": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::Not": [
+                  {
+                    "Fn::Equals": [
+                      {"Ref": "ExecutionMode"},
+                      "remediate"
+                    ]
+                  }
+                ]
+              },
+              {
+                "Fn::Equals": [
+                  {"Ref": "EnableAuditEvents"},
+                  "false"
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "EnableAuditEvents is for read-only stacks. Use the separate writer opt-in for remediation."
+        }
+      ]
+    },
+    "RemediationEventRouting": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {"Fn::Equals": [{"Ref": "EnableRemediationEvents"}, "false"]},
+              {
+                "Fn::And": [
+                  {"Fn::Equals": [{"Ref": "ExecutionMode"}, "remediate"]},
+                  {"Fn::Equals": [{"Ref": "EnableAuditEvents"}, "false"]}
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Writer events require remediate mode and EnableAuditEvents=false."
+        }
+      ]
+    },
+    "ReviewIpv6BeforeWrites": {
+      "RuleCondition": {
+        "Fn::And": [
+          {
+            "Fn::Equals": [
+              {"Ref": "ControlId"},
+              "6.4"
+            ]
+          },
+          {
+            "Fn::Equals": [
+              {"Ref": "ExecutionMode"},
+              "remediate"
+            ]
+          }
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::And": [
+              {
+                "Fn::Equals": [
+                  {"Ref": "ManagementPathReviewed"},
+                  "true"
+                ]
+              },
+              {
+                "Fn::Not": [
+                  {
+                    "Fn::Equals": [
+                      {"Ref": "ManagementPorts"},
+                      ""
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "A 6.4 writer needs a reviewed management path and port catalogue."
+        }
+      ]
+    },
+    "NotificationChannel": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::And": [
+                  {
+                    "Fn::Equals": [
+                      {"Ref": "Sender"},
+                      ""
+                    ]
+                  },
+                  {
+                    "Fn::Equals": [
+                      {"Ref": "Recipient"},
+                      ""
+                    ]
+                  }
+                ]
+              },
+              {
+                "Fn::And": [
+                  {
+                    "Fn::Equals": [
+                      {"Ref": "TopicName"},
+                      ""
+                    ]
+                  },
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {"Ref": "Sender"},
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {"Ref": "Recipient"},
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Use one SNS topic, both SES parameters, or leave all notification parameters empty."
+        }
+      ]
+    }
+  },
+  "Conditions": {
+    "UploadReports": {"Fn::Equals": [{"Ref": "ReportUploadEnabled"}, "true"]},
+    "IsTrail": {
+      "Fn::Equals": [
+        {"Ref": "ControlId"},
+        "4.2"
+      ]
+    },
+    "IsIPv6": {
+      "Fn::Equals": [
+        {"Ref": "ControlId"},
+        "6.4"
+      ]
+    },
+    "IsDefaultGroup": {
+      "Fn::Equals": [
+        {"Ref": "ControlId"},
+        "6.5"
+      ]
+    },
+    "Writer": {
+      "Fn::Equals": [
+        {"Ref": "ExecutionMode"},
+        "remediate"
+      ]
+    },
+    "WriteTrail": {
+      "Fn::And": [
+        {"Condition": "Writer"},
+        {"Condition": "IsTrail"}
+      ]
+    },
+    "WriteNetwork": {
+      "Fn::And": [
+        {"Condition": "Writer"},
+        {
+          "Fn::Not": [
+            {"Condition": "IsTrail"}
+          ]
+        }
+      ]
+    },
+    "WriteEgress": {
+      "Fn::And": [
+        {"Condition": "Writer"},
+        {"Condition": "IsDefaultGroup"}
+      ]
+    },
+    "ObservationEvents": {
+      "Fn::And": [
+        {
+          "Fn::Equals": [
+            {"Ref": "EnableAuditEvents"},
+            "true"
+          ]
+        },
+        {
+          "Fn::Not": [
+            {"Condition": "Writer"}
+          ]
+        }
+      ]
+    },
+    "WriterEvents": {
+      "Fn::And": [
+        {"Condition": "Writer"},
+        {"Fn::Equals": [{"Ref": "EnableRemediationEvents"}, "true"]},
+        {"Fn::Equals": [{"Ref": "EnableAuditEvents"}, "false"]}
+      ]
+    },
+    "RouteEvents": {
+      "Fn::Or": [
+        {"Condition": "ObservationEvents"},
+        {"Condition": "WriterEvents"}
+      ]
+    },
+    "ReviewedIPv6": {
+      "Fn::And": [
+        {"Condition": "IsIPv6"},
+        {
+          "Fn::Equals": [
+            {"Ref": "ManagementPathReviewed"},
+            "true"
+          ]
+        }
+      ]
+    },
+    "HaveWriterRoles": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {"Ref": "AdditionalWriterRoleArns"},
+            ""
+          ]
+        }
+      ]
+    },
+    "UseSns": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {"Ref": "TopicName"},
+            ""
+          ]
+        }
+      ]
+    },
+    "UseSes": {
+      "Fn::And": [
+        {
+          "Fn::Equals": [
+            {"Ref": "TopicName"},
+            ""
+          ]
+        },
+        {
+          "Fn::Not": [
+            {
+              "Fn::Equals": [
+                {"Ref": "Sender"},
+                ""
+              ]
+            }
+          ]
+        },
+        {
+          "Fn::Not": [
+            {
+              "Fn::Equals": [
+                {"Ref": "Recipient"},
+                ""
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "LogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {"Fn::Sub": "/aws/lambda/${FunctionName}"},
+        "RetentionInDays": 30
+      }
+    },
+    "Role": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "Nt542ScopedRemediation",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "FunctionLogs",
+                  "Effect": "Allow",
+                  "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+                  "Resource": {"Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${FunctionName}:log-stream:*"}
+                },
+                {
+                  "Fn::If": [
+                    "UploadReports",
+                    {
+                      "Sid": "PutRemediationBundle",
+                      "Effect": "Allow",
+                      "Action": "s3:PutObject",
+                      "Resource": {"Fn::Sub": "arn:${AWS::Partition}:s3:::${ReportBucket}/${ReportPrefix}/remediation/${AWS::AccountId}/*"},
+                      "Condition": {
+                        "StringEquals": {
+                          "s3:ResourceAccount": {"Ref": "AWS::AccountId"},
+                          "s3:x-amz-server-side-encryption": "AES256",
+                          "s3:if-none-match": "*"
+                        },
+                        "Bool": {"aws:SecureTransport": "true"}
+                      }
+                    },
+                    {"Ref": "AWS::NoValue"}
+                  ]
+                },
+                {
+                  "Fn::If": [
+                    "IsTrail",
+                    {
+                      "Sid": "ReadTargetTrail",
+                      "Effect": "Allow",
+                      "Action": "cloudtrail:GetTrail",
+                      "Resource": {"Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${TrailName}"}
+                    },
+                    {
+                      "Sid": "ReadNetworkInventory",
+                      "Effect": "Allow",
+                      "Action": [
+                        "ec2:DescribeSecurityGroups",
+                        "ec2:DescribeSecurityGroupRules",
+                        "ec2:DescribeNetworkInterfaces",
+                        "ec2:DescribeVpcs"
+                      ],
+                      "Resource": "*",
+                      "Condition": {
+                        "StringEquals": {
+                          "aws:RequestedRegion": {"Ref": "AWS::Region"}
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "Fn::If": [
+                    "WriteTrail",
+                    {
+                      "Sid": "UpdateTargetTrail",
+                      "Effect": "Allow",
+                      "Action": "cloudtrail:UpdateTrail",
+                      "Resource": {"Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${TrailName}"}
+                    },
+                    {"Ref": "AWS::NoValue"}
+                  ]
+                },
+                {
+                  "Fn::If": [
+                    "WriteNetwork",
+                    {
+                      "Sid": "RevokeTargetIngress",
+                      "Effect": "Allow",
+                      "Action": "ec2:RevokeSecurityGroupIngress",
+                      "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${SecurityGroupId}"},
+                      "Condition": {
+                        "StringEquals": {
+                          "aws:RequestedRegion": {"Ref": "AWS::Region"}
+                        }
+                      }
+                    },
+                    {"Ref": "AWS::NoValue"}
+                  ]
+                },
+                {
+                  "Fn::If": [
+                    "WriteEgress",
+                    {
+                      "Sid": "RevokeTargetEgress",
+                      "Effect": "Allow",
+                      "Action": "ec2:RevokeSecurityGroupEgress",
+                      "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${SecurityGroupId}"},
+                      "Condition": {
+                        "StringEquals": {
+                          "aws:RequestedRegion": {"Ref": "AWS::Region"}
+                        }
+                      }
+                    },
+                    {"Ref": "AWS::NoValue"}
+                  ]
+                },
+                {
+                  "Fn::If": [
+                    "UseSns",
+                    {
+                      "Sid": "PublishToConfiguredTopic",
+                      "Effect": "Allow",
+                      "Action": "sns:Publish",
+                      "Resource": {"Fn::Sub": "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${TopicName}"}
+                    },
+                    {"Ref": "AWS::NoValue"}
+                  ]
+                },
+                {
+                  "Fn::If": [
+                    "UseSes",
+                    {
+                      "Sid": "SendToConfiguredRecipient",
+                      "Effect": "Allow",
+                      "Action": "ses:SendEmail",
+                      "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${Sender}"},
+                      "Condition": {
+                        "StringEquals": {
+                          "ses:FromAddress": {"Ref": "Sender"}
+                        },
+                        "ForAllValues:StringEquals": {
+                          "ses:Recipients": [
+                            {"Ref": "Recipient"}
+                          ]
+                        }
+                      }
+                    },
+                    {"Ref": "AWS::NoValue"}
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Function": {
+      "Type": "AWS::Lambda::Function",
+      "DependsOn": "LogGroup",
+      "Properties": {
+        "FunctionName": {"Ref": "FunctionName"},
+        "Description": "NT542 single-resource scoped CIS remediation",
+        "Runtime": "python3.12",
+        "Handler": "scoped_handler.handler",
+        "Role": {"Fn::GetAtt": ["Role", "Arn"]},
+        "Timeout": {"Ref": "TimeoutSeconds"},
+        "ReservedConcurrentExecutions": {
+          "Fn::If": [
+            "Writer",
+            1,
+            {"Ref": "AWS::NoValue"}
+          ]
+        },
+        "Code": {
+          "S3Bucket": {"Ref": "ArtifactBucket"},
+          "S3Key": {"Ref": "ArtifactKey"}
+        },
+        "Environment": {
+          "Variables": {
+            "REPORT_UPLOAD_ENABLED": {"Ref": "ReportUploadEnabled"},
+            "REPORT_BUCKET": {"Ref": "ReportBucket"},
+            "REPORT_PREFIX": {"Ref": "ReportPrefix"},
+            "REMEDIATION_MODE": {"Ref": "ExecutionMode"},
+            "REMEDIATION_CONTROL_ID": {"Ref": "ControlId"},
+            "REMEDIATION_ACCOUNT": {"Ref": "AWS::AccountId"},
+            "REMEDIATION_PARTITION": {"Ref": "AWS::Partition"},
+            "REMEDIATION_REGIONS": {"Ref": "AWS::Region"},
+            "REMEDIATION_EVENTS_ENABLED": {
+              "Fn::If": ["ObservationEvents", "true", "false"]
+            },
+            "REMEDIATION_EVENT_WRITES_ENABLED": {
+              "Fn::If": ["WriterEvents", "true", "false"]
+            },
+            "REMEDIATION_EVENT_IGNORED_ROLES": {
+              "Fn::If": [
+                "HaveWriterRoles",
+                {
+                  "Fn::Join": [
+                    ",",
+                    [
+                      {"Fn::GetAtt": ["Role", "Arn"]},
+                      {"Ref": "AdditionalWriterRoleArns"}
+                    ]
+                  ]
+                },
+                {"Fn::GetAtt": ["Role", "Arn"]}
+              ]
+            },
+            "REMEDIATION_42_TRAIL_ARNS": {
+              "Fn::If": [
+                "IsTrail",
+                {"Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${TrailName}"},
+                ""
+              ]
+            },
+            "REMEDIATION_64_SECURITY_GROUP_ARNS": {
+              "Fn::If": [
+                "IsIPv6",
+                {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${SecurityGroupId}"},
+                ""
+              ]
+            },
+            "REMEDIATION_65_SECURITY_GROUP_ARNS": {
+              "Fn::If": [
+                "IsDefaultGroup",
+                {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${SecurityGroupId}"},
+                ""
+              ]
+            },
+            "REMEDIATION_64_ACCESS_REVIEW_ARNS": {
+              "Fn::If": [
+                "ReviewedIPv6",
+                {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${SecurityGroupId}"},
+                ""
+              ]
+            },
+            "AUDIT_MANAGEMENT_PORTS": {"Ref": "ManagementPorts"},
+            "REMEDIATION_TOPIC_ARN": {
+              "Fn::If": [
+                "UseSns",
+                {"Fn::Sub": "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${TopicName}"},
+                ""
+              ]
+            },
+            "SENDER": {"Ref": "Sender"},
+            "RECIPIENT": {"Ref": "Recipient"}
+          }
+        }
+      }
+    },
+    "EventRule": {
+      "Type": "AWS::Events::Rule",
+      "Condition": "RouteEvents",
+      "Properties": {
+        "Description": "Invoke the configured scoped control for matching management APIs",
+        "EventBusName": "default",
+        "State": "ENABLED",
+        "EventPattern": {
+          "source": [
+            {
+              "Fn::If": ["IsTrail", "aws.cloudtrail", "aws.ec2"]
+            }
+          ],
+          "detail-type": ["AWS API Call via CloudTrail"],
+          "account": [
+            {"Ref": "AWS::AccountId"}
+          ],
+          "region": [
+            {"Ref": "AWS::Region"}
+          ],
+          "detail": {
+            "eventSource": [
+              {
+                "Fn::If": ["IsTrail", "cloudtrail.amazonaws.com", "ec2.amazonaws.com"]
+              }
+            ],
+            "eventName": {
+              "Fn::If": [
+                "IsTrail",
+                ["CreateTrail", "UpdateTrail"],
+                {
+                  "Fn::If": [
+                    "IsIPv6",
+                    ["AuthorizeSecurityGroupIngress", "ModifySecurityGroupRules"],
+                    [
+                      "AuthorizeSecurityGroupIngress",
+                      "AuthorizeSecurityGroupEgress",
+                      "ModifySecurityGroupRules"
+                    ]
+                  ]
+                }
+              ]
+            },
+            "errorCode": [
+              {
+                "exists": false
+              }
+            ],
+            "requestParameters": {
+              "Fn::If": [
+                "IsTrail",
+                {
+                  "name": [
+                    {"Ref": "TrailName"},
+                    {"Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${TrailName}"}
+                  ]
+                },
+                {
+                  "groupId": [
+                    {"Ref": "SecurityGroupId"}
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "Targets": [
+          {
+            "Id": "ScopedAudit",
+            "Arn": {"Fn::GetAtt": ["Function", "Arn"]},
+            "RetryPolicy": {
+              "MaximumEventAgeInSeconds": 3600,
+              "MaximumRetryAttempts": 2
+            }
+          }
+        ]
+      }
+    },
+    "EventPermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Condition": "RouteEvents",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {"Fn::GetAtt": ["Function", "Arn"]},
+        "Principal": "events.amazonaws.com",
+        "SourceArn": {"Fn::GetAtt": ["EventRule", "Arn"]}
+      }
+    }
+  },
+  "Outputs": {
+    "ScopedFunctionArn": {
+      "Value": {"Fn::GetAtt": ["Function", "Arn"]}
+    },
+    "ExecutionRoleArn": {
+      "Value": {"Fn::GetAtt": ["Role", "Arn"]}
+    },
+    "ObservationRuleArn": {
+      "Condition": "ObservationEvents",
+      "Value": {"Fn::GetAtt": ["EventRule", "Arn"]}
+    },
+    "RemediationRuleArn": {
+      "Condition": "WriterEvents",
+      "Value": {"Fn::GetAtt": ["EventRule", "Arn"]}
+    }
+  }
+}

@@ -1,0 +1,3 @@
+SYNTHETIC EXAMPLE. No real AWS activity.
+CIS 4.10 before fixture
+HTTP API example-api prod stage has no access logs.

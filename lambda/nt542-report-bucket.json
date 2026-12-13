@@ -1,0 +1,198 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Optional private S3 bucket dedicated to NT542 reporting.",
+  "Parameters": {
+    "BucketName": {
+      "Type": "String",
+      "AllowedPattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+    },
+    "ReportPrefix": {
+      "Type": "String",
+      "Default": "nt542",
+      "AllowedPattern": "^[a-z0-9][a-z0-9_-]{0,31}(/[a-z0-9][a-z0-9_-]{0,31}){0,3}$"
+    },
+    "RetentionDays": {
+      "Type": "Number",
+      "Default": 90,
+      "MinValue": 7,
+      "MaxValue": 3650
+    }
+  },
+  "Resources": {
+    "ReportBucket": {
+      "Type": "AWS::S3::Bucket",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "BucketName": {
+          "Ref": "BucketName"
+        },
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced"
+            }
+          ]
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true
+        },
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "Id": "ExpireReporting1",
+              "Prefix": {
+                "Fn::Sub": "${ReportPrefix}/audit/"
+              },
+              "Status": "Enabled",
+              "ExpirationInDays": {
+                "Ref": "RetentionDays"
+              }
+            },
+            {
+              "Id": "ExpireReporting2",
+              "Prefix": {
+                "Fn::Sub": "${ReportPrefix}/remediation/"
+              },
+              "Status": "Enabled",
+              "ExpirationInDays": {
+                "Ref": "RetentionDays"
+              }
+            },
+            {
+              "Id": "ExpireReporting3",
+              "Prefix": {
+                "Fn::Sub": "${ReportPrefix}/compliance/"
+              },
+              "Status": "Enabled",
+              "ExpirationInDays": {
+                "Ref": "RetentionDays"
+              }
+            },
+            {
+              "Id": "ExpireReporting4",
+              "Prefix": {
+                "Fn::Sub": "${ReportPrefix}/evidence/manual/"
+              },
+              "Status": "Enabled",
+              "ExpirationInDays": {
+                "Ref": "RetentionDays"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ReportBucketPolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "Bucket": {
+          "Ref": "ReportBucket"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "RequireTLS",
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "*",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "ReportBucket",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Sub": "${ReportBucket.Arn}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            },
+            {
+              "Sid": "RequireConditionalPut",
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:PutObject",
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/${ReportPrefix}/audit/*"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/${ReportPrefix}/remediation/*"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/${ReportPrefix}/compliance/*"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/${ReportPrefix}/evidence/manual/*"
+                }
+              ],
+              "Condition": {
+                "StringNotEquals": {
+                  "s3:if-none-match": "*"
+                }
+              }
+            },
+            {
+              "Sid": "RequireSSES3",
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:PutObject",
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/${ReportPrefix}/audit/*"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/${ReportPrefix}/remediation/*"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/${ReportPrefix}/compliance/*"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/${ReportPrefix}/evidence/manual/*"
+                }
+              ],
+              "Condition": {
+                "StringNotEquals": {
+                  "s3:x-amz-server-side-encryption": "AES256"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "ReportBucketName": {
+      "Value": {
+        "Ref": "ReportBucket"
+      }
+    },
+    "ApprovedPrefix": {
+      "Value": {
+        "Ref": "ReportPrefix"
+      }
+    }
+  }
+}

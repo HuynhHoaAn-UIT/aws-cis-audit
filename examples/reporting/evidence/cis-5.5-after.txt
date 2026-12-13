@@ -1,0 +1,3 @@
+SYNTHETIC EXAMPLE. No real AWS activity.
+CIS 5.5 after fixture
+CreateTrail, UpdateTrail, DeleteTrail, StartLogging and StopLogging match. Receipt unavailable.

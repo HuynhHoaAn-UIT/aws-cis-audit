@@ -1,0 +1,1188 @@
+{
+  "schema_version": 1,
+  "run_id": "synthetic-six-controls",
+  "synthetic": true,
+  "scope": {
+    "account": "111111111111",
+    "partition": "aws",
+    "regions": [
+      "us-east-1",
+      "us-west-2"
+    ]
+  },
+  "audit": {
+    "before": {
+      "observed_at": "2026-12-01T10:00:00Z",
+      "rows": [
+        {
+          "control_id": "4.1",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "FAIL",
+          "resource_id": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+          "actual": {
+            "us-east-1": "DELIVERED",
+            "us-west-2": "MISSING"
+          },
+          "expected": "Cover both configured Regions with multi-Region management logging and verified S3 delivery",
+          "findings": [
+            {
+              "resource": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+              "reason": "No observed delivery for us-west-2"
+            }
+          ],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "4.2",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "FAIL",
+          "resource_id": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+          "actual": {
+            "LogFileValidationEnabled": false
+          },
+          "expected": "LogFileValidationEnabled=true",
+          "findings": [
+            {
+              "resource": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+              "reason": "Log file validation disabled"
+            }
+          ],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "4.10",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "FAIL",
+          "resource_id": "arn:aws:apigateway:us-east-1::/apis/example-api/stages/prod",
+          "actual": {
+            "access_logging": false
+          },
+          "expected": "Access logging and request correlation verified for every deployed web frontend",
+          "findings": [
+            {
+              "resource": "arn:aws:apigateway:us-east-1::/apis/example-api/stages/prod",
+              "reason": "HTTP API stage has no access log destination"
+            }
+          ],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "5.5",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "FAIL",
+          "resource_id": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+          "actual": {
+            "filter": true,
+            "alarm": true,
+            "confirmed_subscription": false
+          },
+          "expected": "Verify all five change event patterns and end-to-end delivery",
+          "findings": [
+            {
+              "resource": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+              "reason": "No confirmed notification subscription"
+            }
+          ],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "6.4",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "FAIL",
+          "resource_id": "arn:aws:ec2:us-east-1:111111111111:security-group/sg-0123456789abcdef0",
+          "actual": {
+            "ingress": [
+              {
+                "protocol": "tcp",
+                "ports": [
+                  22,
+                  22
+                ],
+                "cidr": "::/0"
+              }
+            ]
+          },
+          "expected": "No ingress rule exposing management ports to ::/0",
+          "findings": [
+            {
+              "resource": "arn:aws:ec2:us-east-1:111111111111:security-group/sg-0123456789abcdef0",
+              "reason": "SSH reachable from ::/0"
+            }
+          ],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "6.5",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "FAIL",
+          "resource_id": "arn:aws:ec2:us-east-1:111111111111:security-group/sg-0123456789abcdef0",
+          "actual": {
+            "ingress": [
+              "self-reference"
+            ],
+            "egress": [
+              "all destinations"
+            ]
+          },
+          "expected": "No ingress or egress rules in any default SG",
+          "findings": [
+            {
+              "resource": "arn:aws:ec2:us-east-1:111111111111:security-group/sg-0123456789abcdef0",
+              "reason": "Default security group contains ingress and egress rules"
+            }
+          ],
+          "coverage_gaps": []
+        }
+      ]
+    },
+    "after": {
+      "observed_at": "2026-12-01T10:30:00Z",
+      "rows": [
+        {
+          "control_id": "4.1",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "MANUAL",
+          "resource_id": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+          "actual": {
+            "is_multi_region_trail": true,
+            "logging": true,
+            "selectors": [
+              "Read",
+              "Write"
+            ]
+          },
+          "expected": "Cover both configured Regions with multi-Region management logging and verified S3 delivery",
+          "findings": [],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "4.2",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "PASS",
+          "resource_id": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+          "actual": {
+            "LogFileValidationEnabled": true
+          },
+          "expected": "LogFileValidationEnabled=true",
+          "findings": [],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "4.10",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "MANUAL",
+          "resource_id": "arn:aws:apigateway:us-east-1::/apis/example-api/stages/prod",
+          "actual": {
+            "access_logging": true,
+            "request_id_field": true
+          },
+          "expected": "Access logging and request correlation verified for every deployed web frontend",
+          "findings": [],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "5.5",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "FAIL",
+          "resource_id": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+          "actual": {
+            "alarm_actions_enabled": true,
+            "confirmed_subscription": false
+          },
+          "expected": "Verify all five change event patterns and end-to-end delivery",
+          "findings": [
+            {
+              "resource": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+              "reason": "Notification still has no confirmed subscription"
+            }
+          ],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "6.4",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1"
+            ]
+          },
+          "status": "PASS",
+          "resource_id": "arn:aws:ec2:us-east-1:111111111111:security-group/sg-0123456789abcdef0",
+          "actual": {
+            "remaining_violations": 0
+          },
+          "expected": "No ingress rule exposing management ports to ::/0",
+          "findings": [],
+          "coverage_gaps": []
+        },
+        {
+          "control_id": "6.5",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "status": "FAIL",
+          "resource_id": "arn:aws:ec2:us-east-1:111111111111:security-group/sg-0123456789abcdef0",
+          "actual": {
+            "ingress": [],
+            "egress": [
+              "all destinations"
+            ]
+          },
+          "expected": "No ingress or egress rules in any default SG",
+          "findings": [
+            {
+              "resource": "arn:aws:ec2:us-east-1:111111111111:security-group/sg-0123456789abcdef0",
+              "reason": "Egress rule remains"
+            }
+          ],
+          "coverage_gaps": []
+        }
+      ]
+    }
+  },
+  "manual": [
+    {
+      "control_id": "4.1",
+      "scope": {
+        "account": "111111111111",
+        "partition": "aws",
+        "regions": [
+          "us-east-1",
+          "us-west-2"
+        ]
+      },
+      "actions": [
+        {
+          "operator": "fixture-operator",
+          "performed_at": "2026-12-01T10:10:00Z",
+          "description": "Updated the fixture trail selection and management event settings."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-4.1-before",
+          "sha256": "20ec477e2c6b1c1fdaa4de892ac0ac3d4282a2a43980de6a8d8887c3f6e1051c",
+          "path": "evidence/cis-4.1-before.txt",
+          "control_id": "4.1",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "phase": "before",
+          "observed_at": "2026-12-01T10:00:00Z",
+          "checks": []
+        },
+        {
+          "id": "fixture-4.1-after",
+          "sha256": "6c65ebce6d14d46ba646b0efad8a2c6b66023535938abd8b2f870a3a060648d2",
+          "path": "evidence/cis-4.1-after.txt",
+          "control_id": "4.1",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "phase": "after",
+          "observed_at": "2026-12-01T10:30:00Z",
+          "checks": [
+            "region_coverage",
+            "trail_configuration",
+            "management_events",
+            "s3_delivery"
+          ]
+        }
+      ],
+      "verification": {
+        "status": "PASS",
+        "observed_at": "2026-12-01T10:30:00Z",
+        "evidence": [
+          {
+            "id": "fixture-4.1-after",
+            "sha256": "6c65ebce6d14d46ba646b0efad8a2c6b66023535938abd8b2f870a3a060648d2"
+          }
+        ],
+        "remaining_findings": []
+      },
+      "review": {
+        "control_id": "4.1",
+        "scope": {
+          "account": "111111111111",
+          "partition": "aws",
+          "regions": [
+            "us-east-1",
+            "us-west-2"
+          ]
+        },
+        "decision": "PASS",
+        "reason": "Fixture verified for all Regions.",
+        "reviewer": "fixture-reviewer",
+        "reviewed_at": "2026-12-01T11:00:00Z",
+        "checklist": [
+          "region_coverage",
+          "trail_configuration",
+          "management_events",
+          "s3_delivery"
+        ],
+        "evidence": [
+          {
+            "id": "fixture-4.1-before",
+            "sha256": "20ec477e2c6b1c1fdaa4de892ac0ac3d4282a2a43980de6a8d8887c3f6e1051c"
+          },
+          {
+            "id": "fixture-4.1-after",
+            "sha256": "6c65ebce6d14d46ba646b0efad8a2c6b66023535938abd8b2f870a3a060648d2"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "4.10",
+      "scope": {
+        "account": "111111111111",
+        "partition": "aws",
+        "regions": [
+          "us-east-1",
+          "us-west-2"
+        ]
+      },
+      "actions": [
+        {
+          "operator": "fixture-operator",
+          "performed_at": "2026-12-01T10:10:00Z",
+          "description": "Enabled stage access logging in the fixture workflow."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-4.10-before",
+          "sha256": "8b6716d2ef0b8c80db17b3d69cdeab66087f32f3721be61bb46b0b8041239596",
+          "path": "evidence/cis-4.10-before.txt",
+          "control_id": "4.10",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "phase": "before",
+          "observed_at": "2026-12-01T10:00:00Z",
+          "checks": []
+        },
+        {
+          "id": "fixture-4.10-after",
+          "sha256": "53f0ab1fd614f055697e4b1b32a394166c82fe3a846f6a750b0c34d9da93be8b",
+          "path": "evidence/cis-4.10-after.txt",
+          "control_id": "4.10",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "phase": "after",
+          "observed_at": "2026-12-01T10:30:00Z",
+          "checks": [
+            "frontend_inventory",
+            "access_logging",
+            "destination_protection",
+            "request_correlation"
+          ]
+        }
+      ],
+      "verification": {
+        "status": "PASS",
+        "observed_at": "2026-12-01T10:30:00Z",
+        "evidence": [
+          {
+            "id": "fixture-4.10-after",
+            "sha256": "53f0ab1fd614f055697e4b1b32a394166c82fe3a846f6a750b0c34d9da93be8b"
+          }
+        ],
+        "remaining_findings": []
+      }
+    },
+    {
+      "control_id": "5.5",
+      "scope": {
+        "account": "111111111111",
+        "partition": "aws",
+        "regions": [
+          "us-east-1",
+          "us-west-2"
+        ]
+      },
+      "actions": [
+        {
+          "operator": "fixture-operator",
+          "performed_at": "2026-12-01T10:10:00Z",
+          "description": "Added a subscription in the fixture workflow and recorded its pending confirmation."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "fixture-5.5-before",
+          "sha256": "e85f5197d214629af3a0fc95bdfe07d54452e21868420bce6691df71022ad042",
+          "path": "evidence/cis-5.5-before.txt",
+          "control_id": "5.5",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "phase": "before",
+          "observed_at": "2026-12-01T10:00:00Z",
+          "checks": []
+        },
+        {
+          "id": "fixture-5.5-after",
+          "sha256": "ce7c6e77362de5d8ec94a7f5e727eb62d20bd89d6eeae315635b560dc8965c9c",
+          "path": "evidence/cis-5.5-after.txt",
+          "control_id": "5.5",
+          "scope": {
+            "account": "111111111111",
+            "partition": "aws",
+            "regions": [
+              "us-east-1",
+              "us-west-2"
+            ]
+          },
+          "phase": "after",
+          "observed_at": "2026-12-01T10:30:00Z",
+          "checks": [
+            "trail_delivery",
+            "metric_filter",
+            "alarm",
+            "notification_destination"
+          ]
+        }
+      ],
+      "verification": {
+        "status": "FAIL",
+        "observed_at": "2026-12-01T10:30:00Z",
+        "evidence": [
+          {
+            "id": "fixture-5.5-after",
+            "sha256": "ce7c6e77362de5d8ec94a7f5e727eb62d20bd89d6eeae315635b560dc8965c9c"
+          }
+        ],
+        "remaining_findings": [
+          {
+            "resource": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+            "reason": "Notification still has no confirmed subscription"
+          }
+        ]
+      },
+      "review": {
+        "control_id": "5.5",
+        "scope": {
+          "account": "111111111111",
+          "partition": "aws",
+          "regions": [
+            "us-east-1",
+            "us-west-2"
+          ]
+        },
+        "decision": "FAIL",
+        "reason": "Fixture notification receipt is still missing.",
+        "reviewer": "fixture-reviewer",
+        "reviewed_at": "2026-12-01T11:00:00Z",
+        "checklist": [
+          "trail_delivery",
+          "metric_filter",
+          "alarm",
+          "notification_destination"
+        ],
+        "evidence": [
+          {
+            "id": "fixture-5.5-before",
+            "sha256": "e85f5197d214629af3a0fc95bdfe07d54452e21868420bce6691df71022ad042"
+          },
+          {
+            "id": "fixture-5.5-after",
+            "sha256": "ce7c6e77362de5d8ec94a7f5e727eb62d20bd89d6eeae315635b560dc8965c9c"
+          }
+        ]
+      }
+    }
+  ],
+  "automated": [
+    {
+      "mode": "remediate",
+      "status": "REMEDIATED",
+      "control_id": "4.2",
+      "resource_id": "test-trail",
+      "resource_arn": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+      "account": "111111111111",
+      "region": "us-east-1",
+      "partition": "aws",
+      "finding": {
+        "status": "FAIL",
+        "reason": "Log file validation is disabled"
+      },
+      "before": {
+        "TrailARN": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+        "HomeRegion": "us-east-1",
+        "IsOrganizationTrail": false,
+        "Name": "test-trail",
+        "LogFileValidationEnabled": false,
+        "IsMultiRegionTrail": true,
+        "IncludeGlobalServiceEvents": true,
+        "S3BucketName": "fixture-logs",
+        "KmsKeyId": "fixture-key"
+      },
+      "expected": {
+        "TrailARN": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+        "HomeRegion": "us-east-1",
+        "IsOrganizationTrail": false,
+        "Name": "test-trail",
+        "LogFileValidationEnabled": true,
+        "IsMultiRegionTrail": true,
+        "IncludeGlobalServiceEvents": true,
+        "S3BucketName": "fixture-logs",
+        "KmsKeyId": "fixture-key"
+      },
+      "planned_actions": [
+        {
+          "operation": "UpdateTrail",
+          "changes": {
+            "EnableLogFileValidation": true
+          }
+        }
+      ],
+      "executed_actions": [
+        {
+          "operation": "UpdateTrail",
+          "changes": {
+            "EnableLogFileValidation": true
+          },
+          "outcome": "API_ACCEPTED",
+          "request_id": "fixture-update",
+          "error": null
+        }
+      ],
+      "safety_gate": {
+        "status": "PASSED",
+        "reason": null
+      },
+      "after": {
+        "TrailARN": "arn:aws:cloudtrail:us-east-1:111111111111:trail/test-trail",
+        "HomeRegion": "us-east-1",
+        "IsOrganizationTrail": false,
+        "Name": "test-trail",
+        "LogFileValidationEnabled": true,
+        "IsMultiRegionTrail": true,
+        "IncludeGlobalServiceEvents": true,
+        "S3BucketName": "fixture-logs",
+        "KmsKeyId": "fixture-key"
+      },
+      "reaudit": {
+        "status": "PASS",
+        "reason": null
+      },
+      "aws_requests": [
+        {
+          "service": "sts",
+          "operation": "get_caller_identity",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "cloudtrail",
+          "operation": "get_trail",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "cloudtrail",
+          "operation": "get_trail",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "cloudtrail",
+          "operation": "update_trail",
+          "region": "us-east-1",
+          "request_id": "fixture-update"
+        },
+        {
+          "service": "cloudtrail",
+          "operation": "get_trail",
+          "region": "us-east-1",
+          "request_id": null
+        }
+      ],
+      "error": null,
+      "reason": null,
+      "limitations": [
+        "Digest integrity was not verified by this configuration check."
+      ],
+      "request_id": "synthetic-4.2",
+      "notification": {
+        "status": "FAILED",
+        "error": "Synthetic notification failure"
+      },
+      "observed_at": "2026-12-01T10:10:00Z"
+    },
+    {
+      "mode": "remediate",
+      "status": "REMEDIATED",
+      "control_id": "6.4",
+      "resource_id": "sg-0123456789abcdef0",
+      "resource_arn": "arn:aws:ec2:us-east-1:111111111111:security-group/sg-0123456789abcdef0",
+      "account": "111111111111",
+      "region": "us-east-1",
+      "partition": "aws",
+      "finding": {
+        "status": "FAIL",
+        "reason": "Unrestricted IPv6 ingress includes management ports",
+        "rule_ids": [
+          "sgr-00000000000000001"
+        ]
+      },
+      "before": {
+        "group_id": "sg-0123456789abcdef0",
+        "group_name": "test-network",
+        "vpc_id": "vpc-0123456789abcdef0",
+        "owner_account": "111111111111",
+        "rules": {
+          "sgr-00000000000000001": {
+            "direction": "ingress",
+            "protocol": "tcp",
+            "from_port": 22,
+            "to_port": 22,
+            "source_type": "CidrIpv6",
+            "source": "::/0",
+            "fingerprint": "b2b5bb483e38c6a2f2b70338b99863ec5520983ec2ef5d6272059a532909a27d"
+          },
+          "sgr-00000000000000002": {
+            "direction": "ingress",
+            "protocol": "tcp",
+            "from_port": 443,
+            "to_port": 443,
+            "source_type": "CidrIpv4",
+            "source": "192.0.2.0/24",
+            "fingerprint": "a6daf44e12fa4d48ae1aacf8b23032cd32dc7602d9c832f1966549753d69b86c"
+          }
+        },
+        "member_eni_ids": [],
+        "group_fingerprint": "525c03b9711af3226f186091809aea50cf073d7319f45ce501dd7a6e359b5ad3",
+        "vpc_fingerprint": "be3341aee8320b717cda7fea22f3ebe5fc0c797dba2d0dba42682585f0d61311"
+      },
+      "expected": {
+        "group_id": "sg-0123456789abcdef0",
+        "group_name": "test-network",
+        "vpc_id": "vpc-0123456789abcdef0",
+        "owner_account": "111111111111",
+        "rules": {
+          "sgr-00000000000000002": {
+            "direction": "ingress",
+            "protocol": "tcp",
+            "from_port": 443,
+            "to_port": 443,
+            "source_type": "CidrIpv4",
+            "source": "192.0.2.0/24",
+            "fingerprint": "a6daf44e12fa4d48ae1aacf8b23032cd32dc7602d9c832f1966549753d69b86c"
+          }
+        },
+        "member_eni_ids": [],
+        "group_fingerprint": "525c03b9711af3226f186091809aea50cf073d7319f45ce501dd7a6e359b5ad3",
+        "vpc_fingerprint": "be3341aee8320b717cda7fea22f3ebe5fc0c797dba2d0dba42682585f0d61311"
+      },
+      "planned_actions": [
+        {
+          "operation": "RevokeSecurityGroupIngress",
+          "direction": "ingress",
+          "rule_ids": [
+            "sgr-00000000000000001"
+          ]
+        }
+      ],
+      "executed_actions": [
+        {
+          "operation": "RevokeSecurityGroupIngress",
+          "direction": "ingress",
+          "rule_ids": [
+            "sgr-00000000000000001"
+          ],
+          "outcome": "API_ACCEPTED",
+          "request_id": null,
+          "error": null
+        }
+      ],
+      "safety_gate": {
+        "status": "PASSED",
+        "reason": null
+      },
+      "after": {
+        "group_id": "sg-0123456789abcdef0",
+        "group_name": "test-network",
+        "vpc_id": "vpc-0123456789abcdef0",
+        "owner_account": "111111111111",
+        "rules": {
+          "sgr-00000000000000002": {
+            "direction": "ingress",
+            "protocol": "tcp",
+            "from_port": 443,
+            "to_port": 443,
+            "source_type": "CidrIpv4",
+            "source": "192.0.2.0/24",
+            "fingerprint": "a6daf44e12fa4d48ae1aacf8b23032cd32dc7602d9c832f1966549753d69b86c"
+          }
+        },
+        "member_eni_ids": [],
+        "group_fingerprint": "525c03b9711af3226f186091809aea50cf073d7319f45ce501dd7a6e359b5ad3",
+        "vpc_fingerprint": "be3341aee8320b717cda7fea22f3ebe5fc0c797dba2d0dba42682585f0d61311"
+      },
+      "reaudit": {
+        "status": "PASS",
+        "reason": null,
+        "remaining_rule_ids": []
+      },
+      "aws_requests": [
+        {
+          "service": "sts",
+          "operation": "get_caller_identity",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_groups",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_vpcs",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_group_rules",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_network_interfaces",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_groups",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_vpcs",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_group_rules",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_network_interfaces",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "revoke_security_group_ingress",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_groups",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_vpcs",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_group_rules",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_network_interfaces",
+          "region": "us-east-1",
+          "request_id": null
+        }
+      ],
+      "error": null,
+      "reason": null,
+      "limitations": [],
+      "request_id": "synthetic-6.4",
+      "management_ports": [
+        22,
+        3389,
+        8443
+      ],
+      "affected_management_ports": {
+        "sgr-00000000000000001": [
+          22
+        ]
+      },
+      "notification": {
+        "status": "NOT_CONFIGURED"
+      },
+      "observed_at": "2026-12-01T10:10:00Z"
+    },
+    {
+      "mode": "remediate",
+      "status": "PARTIAL",
+      "control_id": "6.5",
+      "resource_id": "sg-0123456789abcdef0",
+      "resource_arn": "arn:aws:ec2:us-east-1:111111111111:security-group/sg-0123456789abcdef0",
+      "account": "111111111111",
+      "region": "us-east-1",
+      "partition": "aws",
+      "finding": {
+        "status": "FAIL",
+        "reason": "Default security group permits ingress or egress traffic",
+        "rule_ids": [
+          "sgr-00000000000000003",
+          "sgr-00000000000000005"
+        ]
+      },
+      "before": {
+        "group_id": "sg-0123456789abcdef0",
+        "group_name": "default",
+        "vpc_id": "vpc-0123456789abcdef0",
+        "owner_account": "111111111111",
+        "rules": {
+          "sgr-00000000000000005": {
+            "direction": "ingress",
+            "protocol": "tcp",
+            "from_port": 22,
+            "to_port": 22,
+            "source_type": "ReferencedGroupInfo",
+            "source": "sg-0123456789abcdef0",
+            "fingerprint": "d1552ce5b392b9c8115ae5331602d1390f8b4ad7d2b144b8ac1961c16b6a2160"
+          },
+          "sgr-00000000000000003": {
+            "direction": "egress",
+            "protocol": "tcp",
+            "from_port": 443,
+            "to_port": 443,
+            "source_type": "CidrIpv4",
+            "source": "0.0.0.0/0",
+            "fingerprint": "a7bee471546e87a5cd13f38bfcd3e80e01f1aba859ef80bda0793aae6ae665b1"
+          }
+        },
+        "member_eni_ids": [],
+        "group_fingerprint": "1285451f5e77884bb5f99b7e0ae3e1ed16caeb71186e5a95e58ccc0347f32827",
+        "vpc_fingerprint": "be3341aee8320b717cda7fea22f3ebe5fc0c797dba2d0dba42682585f0d61311"
+      },
+      "expected": {
+        "group_id": "sg-0123456789abcdef0",
+        "group_name": "default",
+        "vpc_id": "vpc-0123456789abcdef0",
+        "owner_account": "111111111111",
+        "rules": {},
+        "member_eni_ids": [],
+        "group_fingerprint": "1285451f5e77884bb5f99b7e0ae3e1ed16caeb71186e5a95e58ccc0347f32827",
+        "vpc_fingerprint": "be3341aee8320b717cda7fea22f3ebe5fc0c797dba2d0dba42682585f0d61311"
+      },
+      "planned_actions": [
+        {
+          "operation": "RevokeSecurityGroupIngress",
+          "direction": "ingress",
+          "rule_ids": [
+            "sgr-00000000000000005"
+          ]
+        },
+        {
+          "operation": "RevokeSecurityGroupEgress",
+          "direction": "egress",
+          "rule_ids": [
+            "sgr-00000000000000003"
+          ]
+        }
+      ],
+      "executed_actions": [
+        {
+          "operation": "RevokeSecurityGroupIngress",
+          "direction": "ingress",
+          "rule_ids": [
+            "sgr-00000000000000005"
+          ],
+          "outcome": "API_ACCEPTED",
+          "request_id": null,
+          "error": null
+        },
+        {
+          "operation": "RevokeSecurityGroupEgress",
+          "direction": "egress",
+          "rule_ids": [
+            "sgr-00000000000000003"
+          ],
+          "outcome": "UNCONFIRMED",
+          "request_id": "fixture-denied",
+          "error": "AccessDenied"
+        }
+      ],
+      "safety_gate": {
+        "status": "PASSED",
+        "reason": null
+      },
+      "after": {
+        "group_id": "sg-0123456789abcdef0",
+        "group_name": "default",
+        "vpc_id": "vpc-0123456789abcdef0",
+        "owner_account": "111111111111",
+        "rules": {
+          "sgr-00000000000000003": {
+            "direction": "egress",
+            "protocol": "tcp",
+            "from_port": 443,
+            "to_port": 443,
+            "source_type": "CidrIpv4",
+            "source": "0.0.0.0/0",
+            "fingerprint": "a7bee471546e87a5cd13f38bfcd3e80e01f1aba859ef80bda0793aae6ae665b1"
+          }
+        },
+        "member_eni_ids": [],
+        "group_fingerprint": "1285451f5e77884bb5f99b7e0ae3e1ed16caeb71186e5a95e58ccc0347f32827",
+        "vpc_fingerprint": "be3341aee8320b717cda7fea22f3ebe5fc0c797dba2d0dba42682585f0d61311"
+      },
+      "reaudit": {
+        "status": "FAIL",
+        "reason": "Target rule IDs still present",
+        "remaining_rule_ids": [
+          "sgr-00000000000000003"
+        ]
+      },
+      "aws_requests": [
+        {
+          "service": "sts",
+          "operation": "get_caller_identity",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_groups",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_vpcs",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_group_rules",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_network_interfaces",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_groups",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_vpcs",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_group_rules",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_network_interfaces",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "revoke_security_group_ingress",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_groups",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_vpcs",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_group_rules",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_network_interfaces",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "revoke_security_group_egress",
+          "region": "us-east-1",
+          "request_id": "fixture-denied",
+          "error": "AccessDenied"
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_groups",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_vpcs",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_security_group_rules",
+          "region": "us-east-1",
+          "request_id": null
+        },
+        {
+          "service": "ec2",
+          "operation": "describe_network_interfaces",
+          "region": "us-east-1",
+          "request_id": null
+        }
+      ],
+      "error": "AccessDenied",
+      "reason": null,
+      "limitations": [],
+      "request_id": "synthetic-6.5",
+      "notification": {
+        "status": "NOT_CONFIGURED"
+      },
+      "observed_at": "2026-12-01T10:10:00Z"
+    }
+  ]
+}

@@ -9,8 +9,14 @@ from collections import Counter
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
+from audit_inventory import AuditInventory
 from registry import GROUPS
 from report import send_report
+from reporting.runtime import audit_document, notification_text, publish_live, save_notification
+import cloudtrail_monitoring
+import frontend_inventory
+import security_group_inventory
+import trail_inventory
 
 
 def select_groups(event, db, trail):
@@ -18,10 +24,10 @@ def select_groups(event, db, trail):
     if event.get("mode") == "scheduled":
         return "scheduled", list(GROUPS)
     detail = event.get("detail", {})
-    if (event.get("source") == "aws.rds" and event.get("detail-type") == "RDS DB Instance Event"
+    if (db and event.get("source") == "aws.rds" and event.get("detail-type") == "RDS DB Instance Event"
             and detail.get("SourceIdentifier") == db):
         return "rds-event", ["rds"]
-    if (event.get("source") == "aws.cloudtrail" and event.get("detail-type") == "AWS API Call via CloudTrail"
+    if (trail and event.get("source") == "aws.cloudtrail" and event.get("detail-type") == "AWS API Call via CloudTrail"
             and detail.get("eventSource") == "cloudtrail.amazonaws.com"
             and detail.get("eventName") in ("CreateTrail", "UpdateTrail", "DeleteTrail",
                                             "StartLogging", "StopLogging", "PutEventSelectors")
@@ -45,18 +51,41 @@ def handler(event, context):
         print(json.dumps({"request_id": context.aws_request_id, "action": action, **fields},
                          ensure_ascii=False))
 
-    targets = {"rds": os.environ["DB_ID"], "trail": os.environ["TRAIL_ARN"]}
+    targets = {"rds": os.environ.get("DB_ID"), "trail": os.environ.get("TRAIL_ARN")}
     mode, groups = select_groups(event, targets["rds"], targets["trail"])
     enabled = set(os.environ.get("ENABLED_CONTROLS", "3.2.1,3.2.2,4.5").replace(" ", "").split(","))
     rows = []
+    inventory = None
     log("audit_started", mode=mode, trigger_ref=event.get("id") or event.get("schedule_arn"))
     for group in groups:
         checks = [module for module in GROUPS[group] if module.CONTROL_ID in enabled]
         if not checks:
             continue
-        identifier = targets[group]
+        identifier = targets.get(group, "scheduled account scope")
+        if not identifier:
+            rows.extend((module.CONTROL_ID, "ERROR", "(not configured)", f"Missing target for {group}")
+                        for module in checks)
+            continue
         try:
-            resource = read_resource(group, identifier)
+            if group in targets:
+                resource = read_resource(group, identifier)
+            else:
+                if inventory is None:
+                    inventory = AuditInventory(os.environ["AWS_REGION"], os.environ.get("AUDIT_REGIONS", ""),
+                                               os.environ.get("AUDIT_EXPECTED_ACCOUNT", ""),
+                                               getattr(context, "get_remaining_time_in_millis", None))
+                if group == "trail_inventory":
+                    resource = trail_inventory.collect(inventory, enabled)
+                    if "5.5" in enabled:
+                        resource["monitoring"] = cloudtrail_monitoring.collect(inventory, resource["trails"])
+                elif group == "security_group_inventory":
+                    resource = security_group_inventory.collect(
+                        inventory, enabled, os.environ.get("AUDIT_MANAGEMENT_PORTS", ""))
+                elif group == "frontend_inventory":
+                    resource = frontend_inventory.collect(
+                        inventory, include_classic=os.environ.get("AUDIT_CLASSIC_ELB", "true").lower() != "false")
+                else:
+                    raise ValueError(f"Unsupported audit group: {group}")
         except (BotoCoreError, ClientError) as exc:
             rows.extend((module.CONTROL_ID, "ERROR", identifier, str(exc)) for module in checks)
             continue
@@ -69,11 +98,27 @@ def handler(event, context):
         log("ignored", reason="no matching enabled control")
         return {"status": "ignored"}
     for control, status, resource_id, note in rows:
-        log("control_result", control=control, status=status, resource=resource_id, evidence=note)
+        if len(note) <= 16000:
+            log("control_result", control=control, status=status, resource=resource_id, evidence=note)
+            continue
+        parts = range(0, len(note), 16000)
+        log("control_result", control=control, status=status, resource=resource_id, evidence_chunks=len(parts))
+        for part, start in enumerate(parts, 1):
+            log("control_evidence_chunk", control=control, resource=resource_id, part=part,
+                evidence=note[start:start + 16000])
     counts = Counter(row[1] for row in rows)
     log("audit_summary", total=len(rows), counts=dict(counts))
+    publication = publish_live("audit", os.environ, context, boto3.client,
+                               lambda *identity: audit_document(rows, *identity))
     topic = os.environ.get("AUDIT_TOPIC_ARN")
     service = "sns" if topic else "ses"
-    result = send_report(boto3.client(service), counts, rows, topic)
+    options = {"report_info": notification_text(publication)} if publication else {}
+    try:
+        result = send_report(boto3.client(service), counts, rows, topic, request_id=context.aws_request_id, **options)
+    except Exception as exc:
+        save_notification(publication, {"status": "FAILED", "error": type(exc).__name__})
+        raise
     log(f"{service}_accepted", message_id=result[f"{service}_message_id"])
+    save_notification(publication, {"status": "ACCEPTED", "service": service,
+                                    "message_id": result[f"{service}_message_id"]})
     return result

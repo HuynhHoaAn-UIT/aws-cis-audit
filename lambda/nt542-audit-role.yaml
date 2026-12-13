@@ -1,9 +1,40 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Execution role for the nt542 RDS and CloudTrail audit Lambda
+Description: Execution role for the nt542 audit Lambda
 Parameters:
   Email:
     Type: String
     Default: hoaan176@gmail.com
+  AuditReadRegions:
+    Type: CommaDelimitedList
+    Default: us-east-1
+    AllowedPattern: '^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$'
+    Description: Regional read endpoints, including the CloudFront Logs v2 control Region when used
+  FrontendLogBucketArns:
+    Type: CommaDelimitedList
+    Default: ''
+    AllowedPattern: '^$|^arn:[a-z0-9-]+:s3:::[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$'
+    Description: Approved S3 frontend log bucket ARNs for metadata-only inspection
+  ReportUploadEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  ReportBucket:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$'
+  ReportPrefix:
+    Type: String
+    Default: nt542
+    AllowedPattern: '^[a-z0-9][a-z0-9_-]{0,31}(/[a-z0-9][a-z0-9_-]{0,31}){0,3}$'
+Rules:
+  RequireReportBucket:
+    RuleCondition: !Equals [!Ref ReportUploadEnabled, 'true']
+    Assertions:
+      - Assert: !Not [!Equals [!Ref ReportBucket, '']]
+        AssertDescription: Approve an exact bucket before enabling report writes.
+Conditions:
+  HasFrontendLogBuckets: !Not [!Equals [!Join ['', !Ref FrontendLogBucketArns], '']]
+  UploadReports: !Equals [!Ref ReportUploadEnabled, 'true']
 Resources:
   AuditRole:
     Type: AWS::IAM::Role
@@ -38,6 +69,102 @@ Resources:
                     ses:FromAddress: !Ref Email
                   ForAllValues:StringEquals:
                     ses:Recipients: [!Ref Email]
+              - Sid: DiscoverEnabledRegions
+                Effect: Allow
+                Action: ec2:DescribeRegions
+                Resource: '*'
+              - Sid: ListAuditResources
+                Effect: Allow
+                Action:
+                  - cloudtrail:DescribeTrails
+                  - ec2:DescribeVpcs
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeSecurityGroupRules
+                  - ec2:DescribeNetworkInterfaces
+                  - elasticloadbalancing:DescribeLoadBalancers
+                  - elasticloadbalancing:DescribeLoadBalancerAttributes
+                  - elasticloadbalancing:DescribeListeners
+                  - logs:DescribeLogGroups
+                  - logs:DescribeDeliverySources
+                  - logs:DescribeDeliveryDestinations
+                  - logs:DescribeDeliveries
+                  - cloudwatch:DescribeAlarms
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AuditReadRegions
+              - Sid: ReadAuditTrailConfiguration
+                Effect: Allow
+                Action:
+                  - cloudtrail:GetTrail
+                  - cloudtrail:GetTrailStatus
+                  - cloudtrail:GetEventSelectors
+                Resource: !Sub arn:${AWS::Partition}:cloudtrail:*:${AWS::AccountId}:trail/*
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AuditReadRegions
+              - Sid: ReadAuditMonitoringConfiguration
+                Effect: Allow
+                Action: logs:DescribeMetricFilters
+                Resource: !Sub arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:*
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AuditReadRegions
+              - Sid: ReadAuditTopicConfiguration
+                Effect: Allow
+                Action:
+                  - sns:GetTopicAttributes
+                  - sns:ListSubscriptionsByTopic
+                Resource: !Sub arn:${AWS::Partition}:sns:*:${AWS::AccountId}:*
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AuditReadRegions
+              - Sid: ListCloudFront
+                Effect: Allow
+                Action: cloudfront:ListDistributions
+                Resource: '*'
+              - Sid: ReadCloudFrontConfiguration
+                Effect: Allow
+                Action: cloudfront:GetDistributionConfig
+                Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*
+              - Sid: ReadFrontendApiConfiguration
+                Effect: Allow
+                Action: apigateway:GET
+                Resource:
+                  - !Sub arn:${AWS::Partition}:apigateway:*::/restapis
+                  - !Sub arn:${AWS::Partition}:apigateway:*::/restapis/*/stages
+                  - !Sub arn:${AWS::Partition}:apigateway:*::/apis
+                  - !Sub arn:${AWS::Partition}:apigateway:*::/apis/*/stages
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AuditReadRegions
+              - !If
+                - HasFrontendLogBuckets
+                - Sid: ReadFrontendLogBucketMetadata
+                  Effect: Allow
+                  Action:
+                    - s3:GetBucketLocation
+                    - s3:GetBucketPublicAccessBlock
+                    - s3:GetBucketPolicyStatus
+                  Resource: !Ref FrontendLogBucketArns
+                  Condition:
+                    StringEquals:
+                      s3:ResourceAccount: !Ref AWS::AccountId
+                - !Ref AWS::NoValue
+              - !If
+                - UploadReports
+                - Sid: PutAuditBundle
+                  Effect: Allow
+                  Action: s3:PutObject
+                  Resource: !Sub arn:${AWS::Partition}:s3:::${ReportBucket}/${ReportPrefix}/audit/${AWS::AccountId}/*
+                  Condition:
+                    StringEquals:
+                      s3:ResourceAccount: !Ref AWS::AccountId
+                      s3:x-amz-server-side-encryption: AES256
+                      s3:if-none-match: '*'
+                    Bool:
+                      aws:SecureTransport: 'true'
+                - !Ref AWS::NoValue
 Outputs:
   AuditRoleArn:
     Value: !GetAtt AuditRole.Arn
