@@ -25,7 +25,7 @@ Trong thư mục này, chạy `terraform init` và `terraform apply`. Terraform 
 - Terraform đọc [daily_audit.yaml](../../eventbridge/daily_audit.yaml), đóng gói toàn bộ file Python của [Lambda audit](../../lambda/audit) và [reporting](../../reporting), rồi cập nhật Lambda khi mã thay đổi. Không cần cài Python, tạo ZIP, copy code hoặc tạo rule thủ công.
 - Scheduler gọi Lambda với `mode=scheduled`. Lambda xét các control trong registry cho tài nguyên tồn tại và gửi bản tổng hợp SNS khi có kết quả. Không có bằng chứng hợp lệ thì không gửi thư. Xem [quy tắc discovery](../../docs/discovery.md).
 - Mặc định audit Region triển khai và CloudFront toàn cầu. Muốn quét thêm Region, tạo `scope.auto.tfvars` với `audit_regions = ["us-east-1", "us-west-2"]`. Danh sách này thay thế phạm vi mặc định. Chọn một Region cho demo nhanh.
-- Module tự dựng IAM, log group lưu 14 ngày, SNS và Scheduler. Không dựng RDS, CloudTrail, rule theo sự kiện hoặc auto-remediation. Lịch cũ do stack khác quản lý vẫn có thể chạy riêng.
+- Module tự dựng IAM, log group lưu 14 ngày, SNS và Scheduler. Không dựng RDS hay CloudTrail; mặc định chỉ audit. Khi bật `enable_cis_4_5_remediation=true`, module tạo thêm EventBridge Rule và Lambda Remediation riêng cho một CloudTrail được phê duyệt. Lịch cũ do stack khác quản lý vẫn có thể chạy riêng.
 - Giữ file state ở nơi an toàn và dùng lại cùng thư mục khi cập nhật. State có địa chỉ email. Không commit state hay credential. Để gỡ riêng pipeline, chạy `terraform destroy` trong thư mục này với cùng email và Region. Thao tác cũng xóa log group của demo. Việc chạy trên AWS có thể phát sinh phí.
 
 ## Kiểm thử offline
