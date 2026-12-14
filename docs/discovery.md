@@ -25,4 +25,4 @@ Mỗi lượt có kết quả gửi một bản tổng hợp PASS, FAIL và MANU
 
 CloudWatch Logs ghi `discovery_started`, `control_result`, `audit_summary` và `sns_accepted` khi SNS nhận bản tin. Xem `discovery_gap` nếu thiếu quyền, thiếu bằng chứng hoặc hết thời gian. Khi có kết quả một phần, email có cảnh báo và bỏ các dòng ERROR. Khi chỉ có lỗi hoặc không có tài nguyên, xem `notification_skipped`. Không có email không chứng minh tài khoản đạt CIS. Chính sách lọc này cũng bỏ qua trường hợp dịch vụ bắt buộc chưa được bật.
 
-Phạm vi là các dịch vụ có bộ thu thập và control trong repo. Khi thêm nhóm dịch vụ mới, đăng ký control và bổ sung bộ thu thập trong `lambda/audit/discovery.py`. Báo cáo S3 tùy chọn vẫn dùng phạm vi sáu control hiện có.
+Phạm vi là các dịch vụ có bộ thu thập và control trong repo. Khi thêm nhóm dịch vụ mới, đăng ký control và bổ sung bộ thu thập ở lớp `Discovery` trong `lambda/audit/handler.py`. Báo cáo S3 tùy chọn vẫn dùng phạm vi sáu control hiện có.
