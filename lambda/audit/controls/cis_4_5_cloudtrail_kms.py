@@ -9,5 +9,8 @@ def check(resource):
     key_id = resource.get("KmsKeyId")
     if not key_id:
         return CONTROL_ID, "FAIL", arn, "KmsKeyId is empty"
+    if "_verified_manager" in resource:
+        manager = resource["_verified_manager"]
+        return CONTROL_ID, "PASS" if manager == "CUSTOMER" else "FAIL", arn, f"KeyManager={manager}"
     manager = boto3.client("kms").describe_key(KeyId=key_id)["KeyMetadata"]["KeyManager"]
     return CONTROL_ID, "PASS" if manager == "CUSTOMER" else "FAIL", arn, f"KeyManager={manager}"

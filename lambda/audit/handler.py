@@ -81,6 +81,13 @@ def handler(event, context):
     rows = []
     inventory = None
     log("audit_started", mode=mode, trigger_ref=event.get("id") or event.get("schedule_arn"))
+    scan = None
+    if mode == "scheduled":
+        import discovery
+        if discovery.active():
+            scan = discovery.Discovery(context, log)
+            rows = scan.run()
+            groups = []
     for group in groups:
         checks = [module for module in GROUPS[group] if module.CONTROL_ID in enabled]
         if not checks:
@@ -118,6 +125,9 @@ def handler(event, context):
                 rows.append(module.check(resource))
             except (BotoCoreError, ClientError) as exc:
                 rows.append((module.CONTROL_ID, "ERROR", identifier, str(exc)))
+    if scan and not rows:
+        log("audit_summary", total=0, counts={})
+        return {"status": "incomplete" if scan.gaps else "empty", "total": 0}
     if not rows:
         log("ignored", reason="no matching enabled control")
         return {"status": "ignored"}
@@ -137,6 +147,8 @@ def handler(event, context):
     topic = os.environ.get("AUDIT_TOPIC_ARN")
     service = "sns" if topic else "ses"
     options = {"report_info": notification_text(publication)} if publication else {}
+    if scan:
+        return scan.notify(context, topic, publication, **options)
     try:
         result = send_report(boto3.client(service), counts, rows, topic, request_id=context.aws_request_id, **options)
     except Exception as exc:

@@ -3,6 +3,7 @@ param(
     [string]$Recipient,
     [string]$RoleArn,
     [string]$TopicArn,
+    [ValidateSet('true','false')][string]$AuditDiscovery = 'true',
     [string]$EnabledControls,
     [string]$AuditRegions,
     [string]$AuditManagementPorts,
@@ -87,6 +88,7 @@ try {
         }
         if (!$PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds = $current.Timeout }
     }
+    $variables.AUDIT_DISCOVERY = $AuditDiscovery
     $variables.SENDER = $Sender
     $variables.RECIPIENT = $Recipient
     $variables.DB_ID = 'hoaan-cis-db'
