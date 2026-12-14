@@ -340,6 +340,32 @@ def handler(event, context):
                 evidence=note[start:start + 16000])
     counts = Counter(row[1] for row in rows)
     log("audit_summary", total=len(rows), counts=dict(counts))
+    # Emit an opt-in EventBridge finding only for the explicitly approved CIS 4.5 trail.
+    # Never publish a write-trigger for missing/incomplete evidence or other controls.
+    if os.environ.get("AUTO_REMEDIATE_CIS_4_5") == "true":
+        approved_arn = os.environ.get("REMEDIATION_TRAIL_ARN", "")
+        approved_region = os.environ.get("AWS_REGION", "")
+        for control, status, resource_id, note in rows:
+            if (control, status, resource_id, note) != ("4.5", "FAIL", approved_arn, "KmsKeyId is empty"):
+                continue
+            if resource_id.split(":")[3] != approved_region:
+                log("remediation_event_skipped", reason="trail outside remediation region")
+                continue
+            try:
+                response = boto3.client("events", region_name=approved_region).put_events(Entries=[{
+                    "Source": "custom.cis.audit",
+                    "DetailType": "CIS Control Failed",
+                    "Detail": json.dumps({"control_id": "4.5", "resource_arn": resource_id,
+                                          "finding": "KmsKeyId is empty",
+                                          "audit_request_id": context.aws_request_id}),
+                    "EventBusName": "default",
+                }])
+                if response.get("FailedEntryCount"):
+                    log("remediation_event_failed", failed=response.get("Entries", []))
+                else:
+                    log("remediation_event_published", control=control, resource=resource_id)
+            except (BotoCoreError, ClientError) as exc:
+                log("remediation_event_failed", error=type(exc).__name__)
     publication = publish_live("audit", os.environ, context, boto3.client,
                                lambda *identity: audit_document(rows, *identity))
     topic = os.environ.get("AUDIT_TOPIC_ARN")

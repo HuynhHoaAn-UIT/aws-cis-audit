@@ -40,3 +40,21 @@ variable "delay_minutes" {
     error_message = "Chọn từ 2 đến 1440 phút nguyên."
   }
 }
+
+variable "enable_cis_4_5_remediation" {
+  description = "Explicit opt-in to automatically fix CIS 4.5 on ONE approved CloudTrail trail."
+  type        = bool
+  default     = false
+}
+
+variable "remediation_trail_arn" {
+  description = "Exact approved regional CloudTrail ARN (required when auto-remediation is enabled)."
+  type        = string
+  default     = ""
+}
+
+variable "remediation_kms_key_arn" {
+  description = "ARN of an existing enabled customer-managed KMS key approved for CloudTrail."
+  type        = string
+  default     = ""
+}

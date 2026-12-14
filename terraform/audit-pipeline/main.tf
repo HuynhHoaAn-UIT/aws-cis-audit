@@ -57,6 +57,8 @@ resource "aws_lambda_function" "audit" {
       AUDIT_EXPECTED_ACCOUNT = local.account
       AUDIT_REGIONS          = join(",", local.regions)
       AUDIT_TOPIC_ARN        = aws_sns_topic.audit.arn
+      AUTO_REMEDIATE_CIS_4_5 = tostring(var.enable_cis_4_5_remediation)
+      REMEDIATION_TRAIL_ARN = var.remediation_trail_arn
     }
   }
 

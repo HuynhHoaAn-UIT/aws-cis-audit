@@ -31,3 +31,19 @@ Trong thư mục này, chạy `terraform init` và `terraform apply`. Terraform 
 ## Kiểm thử offline
 
 Sau `terraform init`, chạy `terraform validate` và `terraform test`. Bộ test giả lập AWS và đồng hồ, dùng provider archive thật để tạo ZIP.
+
+## Optional CIS 4.5 Auto-Remediation
+
+The default deployment is **audit-only**. To enable the explicit single-trail flow, supply an approved trail ARN and an existing enabled customer-managed KMS key ARN in the SAME AWS account and Region:
+
+```powershell
+cd D:\\aws-cis-audit\\terraform\\audit-pipeline
+terraform plan -var="email=YOUR_EMAIL" -var="enable_cis_4_5_remediation=true" -var="remediation_trail_arn=arn:aws:cloudtrail:us-east-1:ACCOUNT:trail/TRAIL" -var="remediation_kms_key_arn=arn:aws:kms:us-east-1:ACCOUNT:key/KEY_ID"
+# Review plan, then apply with the SAME variables.
+```
+
+Flow: EventBridge Scheduler invokes Audit Lambda → Audit discovers an exact CIS 4.5 `KmsKeyId is empty` FAIL for the allowlisted trail → Audit publishes `custom.cis.audit` event → EventBridge rule invokes a separate remediation Lambda → Lambda verifies the approved trail and KMS key, calls `UpdateTrail`, reads back the key, and reports via the existing SNS topic.
+
+No event is emitted for PASS, ERROR, manual controls, unknown trails, or a different FAIL reason. The remediation Lambda is idempotent: a trail that already has a KMS key is not modified. IAM is restricted to the approved trail, key and SNS topic.
+
+**Important:** Enabling this creates a real configuration writer. Confirm the KMS key's policy permits CloudTrail usage and test on a dedicated trail before production. This does not repair RDS controls and does not claim all CIS controls are auto-remediated.

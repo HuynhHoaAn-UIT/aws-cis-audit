@@ -23,6 +23,12 @@ resource "aws_iam_role_policy" "audit" {
       },
       {
         Effect   = "Allow"
+        Action   = "events:PutEvents"
+        Resource = "arn:${local.partition}:events:${var.region}:${local.account}:event-bus/default"
+        Condition = { StringEquals = { "events:source" = "custom.cis.audit" } }
+      },
+      {
+        Effect   = "Allow"
         Action   = "sns:Publish"
         Resource = aws_sns_topic.audit.arn
       },
