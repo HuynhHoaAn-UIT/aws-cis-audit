@@ -1,5 +1,6 @@
 resource "aws_iam_role" "audit" {
-  name = "${local.name}-lambda-${var.region}"
+  count = var.lab_mode ? 0 : 1
+  name  = "${local.name}-lambda-${var.region}"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -11,8 +12,9 @@ resource "aws_iam_role" "audit" {
 }
 
 resource "aws_iam_role_policy" "audit" {
-  name = "read-inventory-and-notify"
-  role = aws_iam_role.audit.id
+  count = var.lab_mode ? 0 : 1
+  name  = "read-inventory-and-notify"
+  role  = aws_iam_role.audit[0].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -22,9 +24,9 @@ resource "aws_iam_role_policy" "audit" {
         Resource = "${aws_cloudwatch_log_group.audit.arn}:*"
       },
       {
-        Effect   = "Allow"
-        Action   = "events:PutEvents"
-        Resource = "arn:${local.partition}:events:${var.region}:${local.account}:event-bus/default"
+        Effect    = "Allow"
+        Action    = "events:PutEvents"
+        Resource  = "arn:${local.partition}:events:${var.region}:${local.account}:event-bus/default"
         Condition = { StringEquals = { "events:source" = "custom.cis.audit" } }
       },
       {

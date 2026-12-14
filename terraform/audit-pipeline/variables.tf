@@ -58,3 +58,9 @@ variable "remediation_kms_key_arn" {
   type        = string
   default     = ""
 }
+
+variable "lab_mode" {
+  description = "Use the existing LabRole and an EventBridge scheduled rule instead of creating IAM roles and Scheduler resources."
+  type        = bool
+  default     = false
+}

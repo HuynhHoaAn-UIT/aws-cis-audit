@@ -12,9 +12,9 @@ resource "aws_iam_role" "remediation" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "lambda.amazonaws.com" }
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
 }
@@ -27,23 +27,23 @@ resource "aws_iam_role_policy" "remediation" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = "${aws_cloudwatch_log_group.remediation[0].arn}:*"
       },
       {
-        Effect = "Allow"
-        Action = ["cloudtrail:GetTrail", "cloudtrail:UpdateTrail"]
+        Effect   = "Allow"
+        Action   = ["cloudtrail:GetTrail", "cloudtrail:UpdateTrail"]
         Resource = var.remediation_trail_arn
       },
       {
-        Effect = "Allow"
-        Action = "kms:DescribeKey"
+        Effect   = "Allow"
+        Action   = "kms:DescribeKey"
         Resource = var.remediation_kms_key_arn
       },
       {
-        Effect = "Allow"
-        Action = "sns:Publish"
+        Effect   = "Allow"
+        Action   = "sns:Publish"
         Resource = aws_sns_topic.audit.arn
       }
     ]
@@ -80,9 +80,9 @@ resource "aws_lambda_function" "remediation" {
   environment {
     variables = {
       AUTO_REMEDIATE_CIS_4_5 = "true"
-      TRAIL_ARN = var.remediation_trail_arn
-      KEY_ARN = var.remediation_kms_key_arn
-      REMEDIATION_TOPIC_ARN = aws_sns_topic.audit.arn
+      TRAIL_ARN              = var.remediation_trail_arn
+      KEY_ARN                = var.remediation_kms_key_arn
+      REMEDIATION_TOPIC_ARN  = aws_sns_topic.audit.arn
     }
   }
   depends_on = [aws_iam_role_policy.remediation]
@@ -105,8 +105,8 @@ resource "aws_cloudwatch_event_rule" "cis_fail" {
     source        = ["custom.cis.audit"]
     "detail-type" = ["CIS Control Failed"]
     detail = {
-      control_id  = ["4.5"]
-      finding     = ["KmsKeyId is empty"]
+      control_id   = ["4.5"]
+      finding      = ["KmsKeyId is empty"]
       resource_arn = [var.remediation_trail_arn]
     }
   })

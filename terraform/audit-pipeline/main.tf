@@ -43,7 +43,7 @@ resource "aws_cloudwatch_log_group" "audit" {
 
 resource "aws_lambda_function" "audit" {
   function_name    = local.name
-  role             = aws_iam_role.audit.arn
+  role             = var.lab_mode ? "arn:${local.partition}:iam::${local.account}:role/LabRole" : aws_iam_role.audit[0].arn
   runtime          = "python3.12"
   handler          = "handler.handler"
   filename         = data.archive_file.audit.output_path
@@ -58,11 +58,18 @@ resource "aws_lambda_function" "audit" {
       AUDIT_REGIONS          = join(",", local.regions)
       AUDIT_TOPIC_ARN        = aws_sns_topic.audit.arn
       AUTO_REMEDIATE_CIS_4_5 = tostring(var.enable_cis_4_5_remediation)
-      REMEDIATION_TRAIL_ARN = var.remediation_trail_arn
+      REMEDIATION_TRAIL_ARN  = var.remediation_trail_arn
     }
   }
 
-  depends_on = [aws_iam_role_policy.audit]
+  depends_on = [aws_iam_role_policy.audit, aws_cloudwatch_log_group.audit]
+
+  lifecycle {
+    precondition {
+      condition     = !(var.lab_mode && var.enable_cis_4_5_remediation)
+      error_message = "Lab mode supports audit only. Disable enable_cis_4_5_remediation."
+    }
+  }
 }
 
 output "log_group" {

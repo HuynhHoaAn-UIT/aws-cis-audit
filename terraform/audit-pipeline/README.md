@@ -1,6 +1,23 @@
 # Dựng pipeline AWS CIS Audit
 
-Chạy từ **bản clone đầy đủ** của repo. Cần Terraform 1.7 đến trước 2.0 và phiên đăng nhập AWS hợp lệ. Tài khoản triển khai cần quyền tạo tài nguyên trong module, tạo hai IAM role và `iam:PassRole`. Lab hạn chế IAM có thể chặn bước này. Nếu có nhiều AWS profile, chọn đúng `AWS_PROFILE` trước khi chạy.
+Chạy từ **bản clone đầy đủ** của repo. Cần Terraform 1.7 đến trước 2.0 và phiên đăng nhập AWS hợp lệ. Chế độ mặc định cần quyền tạo hai IAM role và `iam:PassRole`. Với VocLabs, xem chế độ lab bên dưới. Nếu có nhiều AWS profile, chọn đúng `AWS_PROFILE` trước khi chạy.
+
+## VocLabs khi bị từ chối CreateRole hoặc CreateScheduleGroup
+
+Chạy trong chính thư mục `terraform/audit-pipeline` đã dùng trước đó. Giữ nguyên state, tài khoản, Region và địa chỉ email. Trong PowerShell, đặt chế độ lab cho các lần chạy sau bằng một file cục bộ được Git bỏ qua.
+
+```powershell
+'lab_mode = true' | Set-Content -Encoding ascii -Path .\lab.auto.tfvars
+terraform init
+terraform plan -var="email=admin@example.com" -out=lab.tfplan
+terraform apply lab.tfplan
+```
+
+Thay email mẫu trước khi chạy. Đọc plan trước khi apply. Nếu lần trước chỉ tạo được SNS và log group thì các tài nguyên đó nên được giữ nguyên. Nếu một pipeline chuẩn đã hoạt động, chuyển chế độ có thể gỡ Scheduler và role do Terraform quản lý. Không đổi chế độ trên pipeline đó nếu chưa đánh giá plan.
+
+Chế độ lab chỉ audit. Lambda dùng `role/LabRole` có sẵn và EventBridge Rule gọi Lambda qua quyền giới hạn theo ARN của rule. Xem lịch ở **EventBridge → Rules** trong default event bus. Demo dùng cron UTC có cả ngày, tháng và năm, chính xác đến phút. Chế độ daily chạy lúc 08h UTC, tức 15h Việt Nam. Để phát lại demo dùng `terraform apply -replace="time_static.demo[0]"` với cùng email. Xác nhận SNS trước khi lịch chạy.
+
+Lab phải cho phép chuyển LabRole cho Lambda, tạo Lambda, thêm permission, quản lý rule và target. LabRole cần cho phép Lambda đảm nhận role, đọc tài nguyên, ghi log và publish SNS. Module không sửa quyền của LabRole. Nếu bị từ chối, kiểm tra quyền với quản trị viên lab.
 
 ## Demo trên Windows
 
