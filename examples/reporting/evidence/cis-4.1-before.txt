@@ -1,0 +1,3 @@
+SYNTHETIC EXAMPLE. No real AWS activity.
+CIS 4.1 before fixture
+Inventory: us-east-1 example object present, us-west-2 example object absent.

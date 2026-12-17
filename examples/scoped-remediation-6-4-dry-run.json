@@ -1,0 +1,10 @@
+{
+  "FunctionName": "nt542-fixture-64-dry-run",
+  "ControlId": "6.4",
+  "SecurityGroupId": "sg-00000000000000001",
+  "ExecutionMode": "dry-run",
+  "EnableAuditEvents": "false",
+  "ManagementPorts": "22,3389",
+  "ManagementPathReviewed": "false",
+  "ArtifactBucket": "nt542-fixture-artifacts"
+}

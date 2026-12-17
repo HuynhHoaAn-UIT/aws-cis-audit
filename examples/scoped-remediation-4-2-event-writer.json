@@ -1,0 +1,9 @@
+{
+  "FunctionName": "nt542-fixture-42-event-writer",
+  "ControlId": "4.2",
+  "TrailName": "fixture-cloudtrail",
+  "ExecutionMode": "remediate",
+  "EnableAuditEvents": "false",
+  "EnableRemediationEvents": "true",
+  "ArtifactBucket": "nt542-fixture-artifacts"
+}

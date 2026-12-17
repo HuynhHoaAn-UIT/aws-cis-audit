@@ -1,0 +1,3 @@
+SYNTHETIC EXAMPLE. No real AWS activity.
+CIS 4.10 after fixture
+CloudWatch log group policy reviewed. Fictional request fixture-request-1 matched one example record.

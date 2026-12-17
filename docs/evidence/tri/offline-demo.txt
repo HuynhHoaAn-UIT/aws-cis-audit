@@ -1,0 +1,17 @@
+OFFLINE MOCK ONLY - no AWS invocation, no CloudWatch logs, no delivered email
+{"action": "audit_started", "mode": "scheduled", "request_id": "offline-test", "trigger_ref": null}
+{"action": "control_result", "control": "3.2.3", "evidence": "PubliclyAccessible=False; automated prerequisite verified; review benchmark applicability and network/HA evidence manually", "request_id": "offline-test", "resource": "lab-db", "status": "MANUAL"}
+{"action": "control_result", "control": "3.2.4", "evidence": "MultiAZ=True; automated prerequisite verified; review benchmark applicability and network/HA evidence manually", "request_id": "offline-test", "resource": "lab-db", "status": "MANUAL"}
+{"action": "control_result", "control": "RDS-EXTRA-01", "evidence": "DeletionProtection=True", "request_id": "offline-test", "resource": "lab-db", "status": "PASS"}
+{"action": "control_result", "control": "5.3", "evidence": "{\"review\": \"Verify full management-event/account/region coverage and benchmark Manual requirements\", \"verified_pipelines\": [{\"alarm\": \"CIS\", \"filter\": \"CIS\", \"log_group\": \"trail-logs\", \"topic\": \"arn:aws:sns:ap-southeast-1:123456789012:audit\"}]}", "request_id": "offline-test", "resource": "ap-southeast-1", "status": "MANUAL"}
+{"action": "control_result", "control": "5.4", "evidence": "{\"review\": \"Verify full management-event/account/region coverage and benchmark Manual requirements\", \"verified_pipelines\": [{\"alarm\": \"CIS\", \"filter\": \"CIS\", \"log_group\": \"trail-logs\", \"topic\": \"arn:aws:sns:ap-southeast-1:123456789012:audit\"}]}", "request_id": "offline-test", "resource": "ap-southeast-1", "status": "MANUAL"}
+{"action": "control_result", "control": "5.16", "evidence": "HubArn=arn:aws:securityhub:ap-southeast-1:123456789012:hub/default; regional scope only", "request_id": "offline-test", "resource": "ap-southeast-1", "status": "PASS"}
+{"action": "audit_summary", "counts": {"MANUAL": 4, "PASS": 2}, "request_id": "offline-test", "total": 6}
+{"action": "sns_accepted", "message_id": "local-message", "request_id": "offline-test"}
+Mock SNS publish payload:
+{
+  "TopicArn": "arn:aws:sns:ap-southeast-1:123456789012:audit",
+  "Subject": "AWS CIS Audit - Canh bao",
+  "Message": "AWS CIS Audit - Canh bao\n\nRegion: ap-southeast-1\nTong so control: 6\nPASS: 2 | FAIL: 0 | ERROR: 0 | MANUAL: 4\n\nCac control can xu ly:\n- [MANUAL] 3.2.3: RDS private accessibility (network review required)\n  Resource: lab-db\n  PubliclyAccessible=False; automated prerequisite verified; review benchmark applicability and network/HA evidence manually\n- [MANUAL] 3.2.4: RDS Multi-AZ (Manual)\n  Resource: lab-db\n  MultiAZ=True; automated prerequisite verified; review benchmark applicability and network/HA evidence manually\n- [MANUAL] 5.3: Root account usage monitoring (Manual)\n  Resource: ap-southeast-1\n  {\"review\": \"Verify full management-event/account/region coverage and benchmark Manual requirements\", \"verified_pipelines\": [{\"alarm\": \"CIS\", \"filter\": \"CIS\", \"log_group\": \"trail-logs\", \"topic\": \"arn:aws:sns:ap-southeast-1:123456789012:audit\"}]}\n- [MANUAL] 5.4: IAM policy change monitoring (Manual)\n  Resource: ap-southeast-1\n  {\"review\": \"Verify full management-event/account/region coverage and benchmark Manual requirements\", \"verified_pipelines\": [{\"alarm\": \"CIS\", \"filter\": \"CIS\", \"log_group\": \"trail-logs\", \"topic\": \"arn:aws:sns:ap-southeast-1:123456789012:audit\"}]}"
+}
+Mock return: {"sns_message_id": "local-message", "total": 6}

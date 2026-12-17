@@ -1,0 +1,12 @@
+{
+  "FunctionName": "nt542-42-reporting",
+  "ControlId": "4.2",
+  "TrailName": "fixture-trail",
+  "ExecutionMode": "audit-only",
+  "ArtifactBucket": "nt542-example-artifacts",
+  "EnableAuditEvents": "false",
+  "EnableRemediationEvents": "false",
+  "ReportUploadEnabled": "false",
+  "ReportBucket": "nt542-example-report-bucket",
+  "ReportPrefix": "nt542"
+}
