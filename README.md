@@ -1,5 +1,21 @@
 # AWS CIS Audit · NT542
 
+## Triển khai audit bằng Terraform
+
+[Chạy demo hoặc đặt lịch hằng ngày](terraform/audit-pipeline/README.md) trên hạ tầng có sẵn. Terraform tự đóng gói Lambda, tạo quyền IAM, EventBridge Scheduler, SNS và CloudWatch Logs.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\terraform\audit-pipeline\Start-Audit.ps1
+```
+
+Nhập email, duyệt kế hoạch và xác nhận đăng ký SNS lần đầu. Mặc định chạy một lần sau khoảng 3 phút tại `us-east-1`.
+
+## Tự tìm tài nguyên khi chạy theo lịch
+
+Script triển khai Lambda bật `AUDIT_DISCOVERY=true` theo mặc định. Với sự kiện `{"mode":"scheduled"}`, Lambda xét cả 15 control và chỉ gửi một báo cáo cho những tài nguyên đã tìm thấy và đánh giá được. Không có kết quả thì không gửi email. Xem [phạm vi, IAM và cấu hình SNS](docs/discovery.md).
+
+### Chế độ cũ khi tắt discovery
+
 Lambda audit đăng ký 14 tiêu chí CIS và 1 kiểm tra mở rộng. Mặc định chỉ bật `3.2.1,3.2.2,4.5`. Xem [RDS, Monitoring và Security Hub](docs/tri-submission.md) để cấu hình các mục của Minh Trí. Báo cáo HTML/JSON của Thế Anh chỉ tổng hợp sáu mục 4.1, 4.2, 4.10, 5.5, 6.4 và 6.5. Đối chiếu log và email để xem kết quả của các mục còn lại.
 
 

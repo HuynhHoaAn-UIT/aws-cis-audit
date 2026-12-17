@@ -1,6 +1,10 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Execution role for the nt542 audit Lambda
 Parameters:
+  AuditTopicArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^arn:[a-z0-9-]+:sns:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]{1,256}$'
   Email:
     Type: String
     Default: hoaan176@gmail.com
@@ -33,6 +37,7 @@ Rules:
       - Assert: !Not [!Equals [!Ref ReportBucket, '']]
         AssertDescription: Approve an exact bucket before enabling report writes.
 Conditions:
+  HasAuditTopic: !Not [!Equals [!Ref AuditTopicArn, '']]
   HasFrontendLogBuckets: !Not [!Equals [!Join ['', !Ref FrontendLogBucketArns], '']]
   UploadReports: !Equals [!Ref ReportUploadEnabled, 'true']
 Resources:
@@ -69,6 +74,20 @@ Resources:
                     ses:FromAddress: !Ref Email
                   ForAllValues:StringEquals:
                     ses:Recipients: [!Ref Email]
+              - !If
+                - HasAuditTopic
+                - Sid: PublishAuditResults
+                  Effect: Allow
+                  Action: sns:Publish
+                  Resource: !Ref AuditTopicArn
+                - !Ref AWS::NoValue
+              - Sid: ReadRegionalTrailKeys
+                Effect: Allow
+                Action: kms:DescribeKey
+                Resource: !Sub arn:${AWS::Partition}:kms:*:${AWS::AccountId}:key/*
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AuditReadRegions
               - Sid: DiscoverEnabledRegions
                 Effect: Allow
                 Action: ec2:DescribeRegions

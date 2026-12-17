@@ -1,0 +1,29 @@
+name: Audit pipeline offline
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/audit-pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform validate
+      - run: terraform test -no-color
+      - run: |
+          python -m pip install -r ../../requirements-dev.txt
+          PYTHONPATH="$PWD/audit.zip:$PWD/../../tests" python - <<'PY'
+          import handler, unittest
+          assert 'audit.zip' in handler.__file__
+          unittest.main(module='test_discovery')
+          PY
