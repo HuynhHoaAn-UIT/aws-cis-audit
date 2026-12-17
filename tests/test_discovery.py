@@ -25,6 +25,9 @@ class ScheduledDiscovery(AuditFixture, unittest.TestCase):
             self.clients[name] = Mock()
         self.clients["sts"].get_caller_identity.return_value = {
             "Account": OWNER, "Arn": f"arn:aws:sts::{OWNER}:assumed-role/demo/session"}
+        self.clients["s3"] = Mock()
+        self.clients["s3"].list_buckets.return_value = {"Buckets": []}
+        self.clients["ec2"].describe_instances.return_value = {"Reservations": []}
         ec2 = self.clients["ec2"]
         ec2.describe_regions.return_value = {"Regions": [
             {"RegionName": REGION, "OptInStatus": "opt-in-not-required"},
@@ -109,6 +112,12 @@ class ScheduledDiscovery(AuditFixture, unittest.TestCase):
         self.clients["rds"].describe_db_instances.assert_called_once_with(DBInstanceIdentifier="test-db")
 
     def test_all_registered_controls_with_real_checks(self):
+        self.clients["s3"].list_buckets.return_value = {"Buckets": [{"Name": "demo"}]}
+        self.clients["s3"].get_bucket_policy.return_value = {"Policy": "{}"}
+        self.clients["s3"].get_public_access_block.return_value = {"PublicAccessBlockConfiguration": {}}
+        self.clients["ec2"].describe_instances.return_value = {"Reservations": [{"Instances": [
+            {"InstanceId": "i-demo", "MetadataOptions": {"HttpTokens": "required", "HttpEndpoint": "enabled"}},
+            {"InstanceId": "i-old", "State": {"Name": "terminated"}}]}]}
         self.clients["rds"].describe_db_instances.return_value = {"DBInstances": [DB]}
         trail = dict(TrailARN=TRAIL, HomeRegion=REGION, IsMultiRegionTrail=True,
                      IncludeGlobalServiceEvents=True, LogFileValidationEnabled=True, KmsKeyId="key",

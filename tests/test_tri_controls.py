@@ -119,7 +119,8 @@ class ControlTests(unittest.TestCase):
         ids = [module.CONTROL_ID for checks in GROUPS.values() for module in checks]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(set(ids), set(CONTROL_NAMES))
-        self.assertEqual(len(ids), 15)
+        self.assertEqual(len(ids), 18)
+        self.assertTrue({"3.1.1", "3.1.4", "6.7"} <= set(ids))
 
 
 class HandlerTests(unittest.TestCase):

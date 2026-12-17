@@ -5,6 +5,9 @@ import os
 # CONTROL_NAMES ánh xạ mã tiêu chí sang tên hiển thị trong email.
 # Thêm tên tiêu chí mới vào đây để người nhận biết nội dung cần kiểm tra.
 CONTROL_NAMES = {
+    "3.1.1": "S3 Bucket Policy denies non-TLS requests",
+    "3.1.4": "S3 Block Public Access is enabled",
+    "6.7": "EC2 instances require IMDSv2",
     "3.2.1": "RDS storage is encrypted at rest",
     "3.2.2": "RDS Auto Minor Version Upgrade is enabled",
     "4.1": "Ensure CloudTrail is enabled in all regions",
@@ -55,6 +58,10 @@ def send_report(client, counts, rows, topic_arn=None, *, request_id=None, report
         if control == "4.5":
             label = "Trail"
             resource = resource.rsplit("/", 1)[-1]
+        elif control in ("3.1.1", "3.1.4"):
+            label = "Bucket"
+        elif control == "6.7":
+            label = "Instance"
         if evidence == "KmsKeyId is empty":
             evidence += "."
         evidence = evidence_preview(evidence, detail_limit, request_id)

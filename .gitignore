@@ -8,3 +8,4 @@ __pycache__/
 .venv/
 *.zip
 .env
+.DS_Store

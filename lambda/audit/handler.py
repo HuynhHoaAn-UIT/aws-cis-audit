@@ -49,6 +49,51 @@ def select_groups(event, db, trail):
     return "ignored", []
 
 
+def get_region():
+    return os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1"
+
+
+def read_s3_resources(bucket_name=None):
+    s3 = boto3.client("s3", region_name=get_region())
+    buckets = [bucket_name] if bucket_name else [b["Name"] for b in s3.list_buckets().get("Buckets", [])]
+    results = []
+    for b in buckets:
+        try:
+            policy = s3.get_bucket_policy(Bucket=b)["Policy"]
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") == "NoSuchBucketPolicy":
+                policy = None
+            else:
+                raise
+        try:
+            bpa = s3.get_public_access_block(Bucket=b)["PublicAccessBlockConfiguration"]
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") == "NoSuchPublicAccessBlockConfiguration":
+                bpa = {}
+            else:
+                raise
+        results.append(
+            {
+                "BucketName": b,
+                "Policy": policy,
+                "PublicAccessBlockConfiguration": bpa,
+            }
+        )
+    return results
+
+
+def read_ec2_resources(instance_id=None):
+    ec2 = boto3.client("ec2", region_name=get_region())
+    kwargs = {"InstanceIds": [instance_id]} if instance_id else {}
+    resp = ec2.describe_instances(**kwargs)
+    instances = []
+    for res in resp.get("Reservations", []):
+        for inst in res.get("Instances", []):
+            if instance_id or (inst.get("State") or {}).get("Name") != "terminated":
+                instances.append(inst)
+    return instances
+
+
 def read_resource(group, identifier):
     # Một lần đọc RDS dùng chung cho mọi control RDS đang bật.
     if group == "rds":
@@ -56,6 +101,10 @@ def read_resource(group, identifier):
             DBInstanceIdentifier=identifier)["DBInstances"][0]
     if group == "trail":
         return boto3.client("cloudtrail").get_trail(Name=identifier)["Trail"]
+    if group == "s3":
+        return read_s3_resources(identifier)
+    if group == "ec2":
+        return read_ec2_resources(identifier)
     if group == "monitoring":
         return collect(identifier)
     if group == "securityhub":
@@ -151,6 +200,38 @@ class Discovery:
             except (BotoCoreError, ClientError, ValueError, TypeError, KeyError) as exc:
                 self.gaps.append(f"{module.CONTROL_ID}: {type(exc).__name__}")
 
+    def instances(self):
+        for region in self.inv.scope["regions"]:
+            for reservation in self.inv.pages(self.gaps, "ec2", "describe_instances", region, "Reservations"):
+                for instance in reservation.get("Instances", []):
+                    if (instance.get("State") or {}).get("Name") != "terminated":
+                        self.check("ec2", instance, region)
+
+    def buckets(self):
+        for region in self.inv.scope["regions"]:
+            for bucket in self.inv.pages(self.gaps, "s3", "list_buckets", region, "Buckets",
+                                         BucketRegion=region, MaxBuckets=1000, token_out="ContinuationToken"):
+                name = bucket.get("Name")
+                if not name:
+                    self.gaps.append(f"{region}: missing bucket name")
+                    continue
+                for module in self.checks["s3"]:
+                    if module.CONTROL_ID == "3.1.1":
+                        op, key, absent = "get_bucket_policy", "Policy", "NoSuchBucketPolicy"
+                    else:
+                        op, key = "get_public_access_block", "PublicAccessBlockConfiguration"
+                        absent = "NoSuchPublicAccessBlockConfiguration"
+                    errors = []
+                    response = self.inv.read(errors, "s3", op, region, Bucket=name)
+                    if errors and not all(err.endswith(": " + absent) for err in errors):
+                        self.gaps.extend(errors)
+                        continue
+                    try:
+                        cid, status, _, note = module.check({"BucketName": name, key: (response or {}).get(key)})
+                        self.rows.append((cid, status, f"{region}/{name}", note))
+                    except (ValueError, TypeError, AttributeError) as exc:
+                        self.gaps.append(f"{name}: {type(exc).__name__}")
+
     def databases(self):
         seen = set()
         for region in self.inv.scope["regions"]:
@@ -215,6 +296,8 @@ class Discovery:
         self.log("discovery_started", scope=self.inv.scope, controls=sorted(self.enabled))
         if self.inv.scope["regions"]:
             for groups, collect in [(("rds",), self.databases),
+                                    (("ec2",), self.instances),
+                                    (("s3",), self.buckets),
                                     (("trail", "trail_inventory", "monitoring"), self.trails),
                                     (("securityhub",), self.hubs),
                                     (("security_group_inventory",), self.network),
@@ -274,6 +357,8 @@ def handler(event, context):
                          ensure_ascii=False))
 
     targets = {"rds": os.environ.get("DB_ID", ""), "trail": os.environ.get("TRAIL_ARN", ""),
+               "s3": os.environ.get("S3_BUCKET", ""),
+               "ec2": os.environ.get("EC2_INSTANCE_ID", ""),
                "monitoring": os.environ.get("AWS_REGION", ""),
                "securityhub": os.environ.get("AWS_REGION", "")}
     mode, groups = select_groups(event, targets["rds"], targets["trail"])
@@ -291,7 +376,7 @@ def handler(event, context):
         if not checks:
             continue
         identifier = targets.get(group, "scheduled account scope")
-        if not identifier:
+        if not identifier and group not in ("s3", "ec2"):
             rows.extend((module.CONTROL_ID, "ERROR", "(not configured)", f"Missing target for {group}")
                         for module in checks)
             continue
@@ -316,13 +401,14 @@ def handler(event, context):
                 else:
                     raise ValueError(f"Unsupported audit group: {group}")
         except (BotoCoreError, ClientError) as exc:
-            rows.extend((module.CONTROL_ID, "ERROR", identifier, str(exc)) for module in checks)
+            rows.extend((module.CONTROL_ID, "ERROR", identifier or group, str(exc)) for module in checks)
             continue
-        for module in checks:
-            try:
-                rows.append(module.check(resource))
-            except (BotoCoreError, ClientError) as exc:
-                rows.append((module.CONTROL_ID, "ERROR", identifier, str(exc)))
+        for item in (resource if group in ("s3", "ec2") else [resource]):
+            for module in checks:
+                try:
+                    rows.append(module.check(item))
+                except (BotoCoreError, ClientError) as exc:
+                    rows.append((module.CONTROL_ID, "ERROR", identifier or group, str(exc)))
     if scan and not rows:
         log("audit_summary", total=0, counts={})
         return {"status": "incomplete" if scan.gaps else "empty", "total": 0}
