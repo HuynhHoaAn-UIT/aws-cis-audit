@@ -36,7 +36,32 @@ class MonitoringTests(unittest.TestCase):
 
         status, evidence = check(self.resource())[1::2]
         self.assertEqual(status, 'MANUAL')
-        self.assertEqual(json.loads(evidence)['actual']['verified_native_paths'], 1)
+        self.assertEqual(json.loads(evidence)['actual']['linked_native_paths'], 1)
+
+    def test_broader_filter_and_linked_alarm_outside_remediation_example(self):
+        from controls.cis_5_5_cloudtrail_changes import check
+        from cloudtrail_monitoring import collect
+        from audit_inventory import AuditInventory
+
+        resource = self.resource()
+        resource['trails'][TRAIL]['trail']['IncludeGlobalServiceEvents'] = False
+        pipeline = next(iter(resource['monitoring'].values()))
+        metric_filter = pipeline['filters'][0]
+        metric_filter['filterPattern'] = metric_filter['filterPattern'][:-1] + '|| ($.eventName = PutEventSelectors) }'
+        metric_filter['metricTransformations'][0]['metricValue'] = '2'
+        pipeline['alarms'][0].update(Statistic='Maximum', Period=60, Threshold=2, EvaluationPeriods=2)
+        inventory = Mock(spec=AuditInventory, scope=resource['scope'])
+        responses = {
+            'describe_log_groups': pipeline['groups'], 'describe_metric_filters': pipeline['filters'],
+            'describe_alarms': pipeline['alarms'],
+            'list_subscriptions_by_topic': next(iter(pipeline['topics'].values()))['subscriptions'],
+        }
+        inventory.pages.side_effect = lambda gaps, service, operation, *args, **params: responses[operation]
+        inventory.read.side_effect = lambda gaps, service, operation, region, **params: {'Attributes': params}
+        resource['monitoring'] = collect(inventory, resource['trails'])
+        result = check(resource)
+        self.assertEqual(result[1], 'MANUAL')
+        self.assertEqual(json.loads(result[3])['actual']['linked_native_paths'], 1)
 
     def test_dimensions_actions_and_pending_subscription_uncouple_pipeline(self):
         from controls.cis_5_5_cloudtrail_changes import check
@@ -52,6 +77,35 @@ class MonitoringTests(unittest.TestCase):
                 if problem == 'subscription':
                     next(iter(pipeline['topics'].values()))['subscriptions'][0]['SubscriptionArn'] = 'PendingConfirmation'
                 self.assertEqual(check(resource)[1], 'FAIL')
+
+    def test_linked_path_with_delivery_error_and_unreachable_filter_only_threshold(self):
+        from controls.cis_5_5_cloudtrail_changes import check
+
+        resource = self.resource()
+        resource['trails'][TRAIL]['status']['LatestCloudWatchLogsDeliveryError'] = 'fixture delivery denied'
+        pipeline = next(iter(resource['monitoring'].values()))
+        alarm = pipeline['alarms'][0]
+        alarm.update(Statistic='Maximum', Threshold=3, ComparisonOperator='GreaterThanThreshold')
+        result = check(resource)
+        evidence = json.loads(result[3])['actual']
+        self.assertEqual(result[1], 'MANUAL')
+        self.assertNotIn('verified_native_paths', evidence)
+        self.assertEqual(evidence['linked_native_paths'], 1)
+        self.assertEqual(evidence['notification_delivery'], 'pending reviewer')
+        trail = evidence['trails'][0]
+        self.assertTrue(trail['cloudwatch_delivery_error_reported'])
+        self.assertTrue(trail['delivery_requires_review'])
+        metric = trail['metrics'][0]
+        self.assertEqual(metric['metric_value'], '1')
+        detail = metric['alarms'][0]
+        self.assertEqual(detail['trigger_assessment'], 'unreachable_on_filter_values')
+        self.assertEqual(detail['trigger_configuration']['Threshold'], 3)
+        for statistic, default in (('Sum', 0), ('Maximum', 4)):
+            with self.subTest(statistic=statistic, default=default):
+                alarm['Statistic'] = statistic
+                pipeline['filters'][0]['metricTransformations'][0]['defaultValue'] = default
+                detail = json.loads(check(resource)[3])['actual']['trails'][0]['metrics'][0]['alarms'][0]
+                self.assertEqual(detail['trigger_assessment'], 'requires_manual_review')
 
     def test_custom_filter_is_manual_and_a_denied_read_is_error(self):
         from controls.cis_5_5_cloudtrail_changes import check
@@ -93,5 +147,5 @@ class MonitoringCollectorTests(AuditFixture, unittest.TestCase):
         self.assertIn(group_arn, resource['monitoring'])
         result = check(resource)
         self.assertEqual(result[1], 'MANUAL')
-        self.assertEqual(json.loads(result[3])['actual']['verified_native_paths'], 1)
+        self.assertEqual(json.loads(result[3])['actual']['linked_native_paths'], 1)
         sns.list_subscriptions_by_topic.assert_called_with(TopicArn=topic_arn, NextToken='other-subscribers')

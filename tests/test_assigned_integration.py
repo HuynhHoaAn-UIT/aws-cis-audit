@@ -105,7 +105,7 @@ class AssignedIntegration(AuditFixture, unittest.TestCase):
         reply, rows = self.run_audit({'mode': 'scheduled'}, ENABLED_CONTROLS=CONTROL_IDS,
                                      AUDIT_CLASSIC_ELB='false', AUDIT_TOPIC_ARN='mock-topic')
         self.assertEqual(reply['total'], 6)
-        self.assertEqual(rows, {'4.1': 'FAIL', '4.2': 'FAIL', '5.5': 'FAIL', '6.4': 'MANUAL',
+        self.assertEqual(rows, {'4.1': 'FAIL', '4.2': 'NOT_VERIFIED', '5.5': 'FAIL', '6.4': 'MANUAL',
                                 '6.5': 'MANUAL', '4.10': 'MANUAL'})
         self.clients['sts'].get_caller_identity.assert_called_once()
         self.clients['ec2'].describe_vpcs.assert_called_once_with(MaxResults=100)

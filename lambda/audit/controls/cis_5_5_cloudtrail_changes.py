@@ -2,7 +2,8 @@
 import re
 
 from audit_inventory import audit_result
-from cloudtrail_monitoring import REQUIRED_EVENTS, alarm_matches, filter_events, log_group_arn, metrics
+from cloudtrail_monitoring import (REQUIRED_EVENTS, alarm_matches, alarm_trigger_assessment, filter_events,
+                                   log_group_arn, metrics)
 from trail_inventory import trail_evidence
 
 
@@ -11,14 +12,15 @@ CONTROL_ID = "5.5"
 
 def check(resource):
     gaps, observations = list(resource["gaps"]), []
-    verified = 0
+    linked = 0
     for arn, item in resource["trails"].items():
         trail = trail_evidence(arn, item)
         gaps.extend(item["detail_gaps"])
         observation = {"trail": arn, "region": trail["region"], "seen_regions": trail["observed_regions"],
-                       "logging": trail["logging"], "all_management_reads_and_writes": trail["all_management_reads_and_writes"]}
+                       "logging": trail["logging"], "global_events": trail["global_events"],
+                       "all_management_reads_and_writes": trail["all_management_reads_and_writes"]}
         observations.append(observation)
-        flags = [trail[key] for key in ("multi_region", "global_events", "logging", "all_management_reads_and_writes")]
+        flags = [trail[key] for key in ("multi_region", "logging", "all_management_reads_and_writes")]
         if not all(flag is True for flag in flags):
             if not any(flag is False for flag in flags):
                 gaps.append(f"{arn}: trail prerequisite state unavailable")
@@ -33,10 +35,8 @@ def check(resource):
             observation["equivalent_path_review"] = True
             continue
         observation["log_group"] = group_arn
-        if trail["cloudwatch_delivery_error_reported"]:
-            observation["reason"] = "CloudTrail reports a CloudWatch Logs delivery error"
-            observation["broken_native_path"] = True
-            continue
+        observation["cloudwatch_delivery_error_reported"] = trail["cloudwatch_delivery_error_reported"]
+        observation["delivery_requires_review"] = trail["cloudwatch_delivery_error_reported"]
         parts = log_group_arn(group_arn) if isinstance(group_arn, str) else None
         path = resource.get("monitoring", {}).get(group_arn) if parts else None
         if path is None:
@@ -65,17 +65,25 @@ def check(resource):
             continue
         observation["metrics"] = []
         for metric_filter, metric in selected:
-            detail = {"filter": metric_filter.get("filterName"), "events": sorted(REQUIRED_EVENTS),
+            detail = {"filter": metric_filter.get("filterName"), "events": sorted(filter_events(metric_filter["filterPattern"])),
                       "name": metric["metricName"], "namespace": metric["metricNamespace"],
+                      "metric_value": metric.get("metricValue"), "default_value": metric.get("defaultValue"),
                       "dimensions": metric.get("dimensions", {}), "alarms": []}
             observation["metrics"].append(detail)
             for alarm in path["alarms"]:
                 matches = alarm_matches(alarm, metric)
                 if matches is None:
                     gaps.append(f"{arn}: alarm dimensions are malformed or dynamic")
+                    observation["equivalent_path_review"] = True
                 if matches is not True:
                     continue
-                alarm_detail = {"name": alarm.get("AlarmName"), "topics": []}
+                alarm_detail = {
+                    "name": alarm.get("AlarmName"), "topics": [],
+                    "trigger_configuration": {key: alarm[key] for key in (
+                        "Statistic", "ExtendedStatistic", "ComparisonOperator", "Threshold", "Period",
+                        "EvaluationPeriods", "DatapointsToAlarm", "TreatMissingData") if key in alarm},
+                    "trigger_assessment": alarm_trigger_assessment(alarm, metric),
+                }
                 detail["alarms"].append(alarm_detail)
                 for topic in alarm.get("AlarmActions") or []:
                     info = path["topics"].get(topic)
@@ -87,7 +95,7 @@ def check(resource):
                     alarm_detail["topics"].append({"arn": topic, "exists": info["exists"],
                                                    "confirmed_subscriptions": confirmed})
                     if info["exists"] is True and confirmed:
-                        verified += 1
+                        linked += 1
         if not any(topic["exists"] is True and topic["confirmed_subscriptions"]
                    for metric in observation["metrics"] for alarm in metric["alarms"] for topic in alarm["topics"]):
             observation["reason"] = "No matching enabled alarm with a confirmed SNS subscription"
@@ -95,11 +103,12 @@ def check(resource):
 
     broken = [row for row in observations if row.get("broken_native_path")]
     unresolved = any(row.get("equivalent_path_review") for row in observations)
-    findings = broken if not verified and not unresolved else []
+    findings = broken if not linked and not unresolved else []
     if not observations and not gaps:
         findings.append({"reason": "No trail in scope to supply CloudTrail change monitoring"})
     return audit_result(CONTROL_ID, resource,
         "An active multi-Region trail feeds a filter covering the five trail changes, a matching enabled alarm and confirmed subscribers, or a reviewer-verified equivalent.",
-        "Correct the native monitoring chain or document the SIEM equivalent; verify event-to-notification delivery with reviewer approval.",
-        {"verified_native_paths": verified, "trails": observations, "notification_delivery": "pending reviewer"},
+        "Correct the native monitoring chain or document the SIEM equivalent; review delivery errors and verify "
+        "that the alarm can trigger for the monitored events.",
+        {"linked_native_paths": linked, "trails": observations, "notification_delivery": "pending reviewer"},
         findings, gaps, manual=True)

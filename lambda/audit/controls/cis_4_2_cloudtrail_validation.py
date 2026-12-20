@@ -17,8 +17,8 @@ def check(resource):
             findings.append({**row, "expected": True, "reason": "Log file validation is disabled"})
         elif flag is not True:
             gaps.append(f"{arn}: missing or malformed LogFileValidationEnabled")
-    if not resource["trails"] and not gaps:
-        findings.append({"reason": "No CloudTrail trail configured in the audited scope"})
+    applicability = "applicable" if resource["trails"] else "unknown" if gaps else "not_applicable"
     return audit_result(CONTROL_ID, resource, "LogFileValidationEnabled=true on every trail in scope.",
         "Enable log file validation on each identified trail in its Home Region and re-audit.",
-        {"trails": observations, "digest_verification": "not performed"}, findings, gaps)
+        {"trails": observations, "applicability": applicability, "digest_verification": "not performed"},
+        findings, gaps, not_applicable=applicability == "not_applicable")

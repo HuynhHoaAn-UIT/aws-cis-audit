@@ -1,4 +1,5 @@
 """Collect the AWS-native pipeline for CIS 5.5 only."""
+from math import isfinite
 import re
 
 from trail_inventory import trail_evidence
@@ -30,7 +31,8 @@ def filter_events(pattern):
 
 def metrics(filters, group):
     for item in filters:
-        if item.get("logGroupName") != group or filter_events(item.get("filterPattern")) != REQUIRED_EVENTS:
+        events = filter_events(item.get("filterPattern"))
+        if item.get("logGroupName") != group or events is None or not REQUIRED_EVENTS <= events:
             continue
         transforms = item.get("metricTransformations")
         if not isinstance(transforms, list):
@@ -54,11 +56,25 @@ def alarm_matches(alarm, metric):
     dimensions = {d["Name"]: d["Value"] for d in observed}
     if len(dimensions) != len(observed):
         return None
-    return (dimensions == expected and metric.get("metricValue") == "1" and alarm.get("ActionsEnabled") is True
-            and alarm.get("Statistic") == "Sum" and alarm.get("Threshold") == 1
-            and alarm.get("EvaluationPeriods") == 1 and alarm.get("DatapointsToAlarm", 1) == 1
-            and type(alarm.get("Period")) is int and alarm["Period"] > 0
-            and alarm.get("ComparisonOperator") == "GreaterThanOrEqualToThreshold")
+    return dimensions == expected and alarm.get("ActionsEnabled") is True
+
+
+def alarm_trigger_assessment(alarm, metric):
+    """Assess an upper bound for this filter's values, independent of other metric sources."""
+    comparison = alarm.get("ComparisonOperator")
+    if alarm.get("Statistic") == "Maximum" and comparison in (
+            "GreaterThanThreshold", "GreaterThanOrEqualToThreshold"):
+        try:
+            value = float(metric["metricValue"])
+            default = float(metric.get("defaultValue", value))
+            threshold = float(alarm["Threshold"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return "requires_manual_review"
+        if all(isfinite(number) for number in (value, default, threshold)):
+            bound = max(value, default)
+            if bound < threshold or (bound == threshold and comparison == "GreaterThanThreshold"):
+                return "unreachable_on_filter_values"
+    return "requires_manual_review"
 
 
 def read_topic(inventory, topic):
@@ -85,7 +101,7 @@ def collect(inventory, trails):
     paths, alarm_cache, topic_cache = {}, {}, {}
     for arn, item in trails.items():
         trail = trail_evidence(arn, item)
-        flags = ("multi_region", "global_events", "logging", "all_management_reads_and_writes")
+        flags = ("multi_region", "logging", "all_management_reads_and_writes")
         if not all(trail[key] is True for key in flags):
             continue
         group_arn = trail["log_group"]
