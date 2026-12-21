@@ -26,28 +26,10 @@ CONTROL_NAMES = {
 }
 
 
-def evidence_preview(evidence, limit, request_id):
-    if len(evidence.encode("utf-8")) <= limit:
-        return evidence
-    try:
-        data = json.loads(evidence)
-    except ValueError:
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
-    findings, gaps = data.get("findings", []), data.get("coverage_gaps", [])
-    summary = json.dumps({"scope": data.get("scope"), "finding_count": len(findings),
-                          "example_findings": findings[:2], "coverage_gap_count": len(gaps),
-                          "example_coverage_gaps": gaps[:3]}, ensure_ascii=False)
-    preview = summary.encode("utf-8")[:limit].decode("utf-8", errors="ignore")
-    return f"{preview}\n  Full evidence in CloudWatch Logs, request {request_id or 'see invocation logs'}."
-
-
-def send_report(client, counts, rows, topic_arn=None, *, request_id=None, report_info=""):
+def send_report(client, counts, rows, topic_arn=None, *, report_info=""):
     # Phần tổng hợp đếm mọi kết quả. Phần chi tiết chỉ liệt kê các mục chưa PASS.
     issues = []
     scopes = set()
-    detail_limit = 120_000 // max(1, len(rows))
     for control, status, resource, evidence in rows:
         if control in {"4.1", "4.2", "4.10", "5.5", "6.4", "6.5"} and evidence.startswith("{"):
             observation = json.loads(evidence).get("scope")
@@ -66,7 +48,6 @@ def send_report(client, counts, rows, topic_arn=None, *, request_id=None, report
             label = "KMS Key"
         if evidence == "KmsKeyId is empty":
             evidence += "."
-        evidence = evidence_preview(evidence, detail_limit, request_id)
         issues.append(f"- [{status}] {control}: {CONTROL_NAMES.get(control, control)}\n"
                       f"  {label}: {resource}\n  {evidence}")
     # Sửa tiêu đề ở title và mẫu nội dung email ở body bên dưới.

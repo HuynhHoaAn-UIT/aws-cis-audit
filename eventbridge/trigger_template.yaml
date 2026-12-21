@@ -1,0 +1,62 @@
+# MẪU EVENTBRIDGE CHO LAMBDA AUDIT
+# Hai ví dụ độc lập trong phần Resources của CloudFormation.
+# Tên file này nằm ngoài danh sách mà scripts/sync_template.py tự ghép.
+# Các tham số và điều kiện !Ref / Condition được khai báo trong template.yaml ở gốc repo.
+
+# A. Theo sự kiện — ví dụ rút gọn từ ec2_events.yaml
+# Khi tạo EC2, AWS ghi nhận lệnh RunInstances qua CloudTrail.
+# EventBridge đối chiếu sự kiện trên bus với tất cả điều kiện bên dưới.
+ExampleEc2Rule:
+  Type: AWS::Events::Rule
+  Properties:
+    EventBusName: default       # Bus nhận sự kiện AWS trong Region hiện tại.
+    State: ENABLED              # Rule hoạt động sau khi được triển khai.
+    EventPattern:
+      # 1. Dịch vụ nào phát sinh sự kiện?
+      source: [aws.ec2]
+
+      # 2. Loại sự kiện nào? Ở đây là lệnh gọi API được CloudTrail ghi nhận.
+      detail-type: [AWS API Call via CloudTrail]
+      detail:
+        eventSource: [ec2.amazonaws.com]  # API thuộc dịch vụ EC2.
+
+        # 3. Hành động nào? Chỉ cần khớp một tên trong danh sách.
+        eventName:
+          - RunInstances                   # Khởi tạo EC2.
+          - ModifyInstanceMetadataOptions  # Thay đổi cấu hình metadata, ví dụ IMDSv2.
+        errorCode: [{exists: false}]       # Chỉ nhận sự kiện không có trường errorCode.
+
+    # 4. Gọi Lambda nào? Không đặt Input nên Lambda nhận toàn bộ sự kiện.
+    Targets:
+      - Id: Audit                   # Tên định danh đích trong rule.
+        Arn: !Ref AuditFunctionArn  # ARN của Lambda Audit.
+
+# Cho phép đúng rule ở trên gọi Lambda. Quyền này không cấp quyền đọc EC2 cho Lambda.
+ExampleEc2Invoke:
+  Type: AWS::Lambda::Permission
+  Properties:
+    Action: lambda:InvokeFunction
+    FunctionName: !Ref AuditFunctionArn
+    Principal: events.amazonaws.com
+    SourceArn: !GetAtt ExampleEc2Rule.Arn
+
+# Khi dùng lại mẫu, đổi tên rule, SourceArn và bộ lọc theo dịch vụ.
+# Kiểm tra select_groups() trong lambda/audit/handler.py trước khi thử sự kiện mới.
+# Bản hiện tại chưa xử lý trực tiếp RunInstances. Rule khớp chỉ đảm bảo chọn đích,
+# còn Lambda phải nhận diện sự kiện và chạy control mới có kết quả PASS/FAIL.
+
+# B. Theo lịch — cùng cấu hình với daily_audit.yaml
+# Scheduler tự gọi Lambda theo giờ đã đặt, kể cả khi không có thay đổi tài nguyên.
+ExampleDailyAudit:
+  Type: AWS::Scheduler::Schedule
+  Condition: UseDailyAudit  # Chỉ tạo lịch khi điều kiện này đúng.
+  Properties:
+    ScheduleExpression: 'cron(0 15 * * ? *)'  # Phút 0, giờ 15, mỗi ngày.
+    ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+    FlexibleTimeWindow: {Mode: 'OFF'}  # Tắt khung thời gian linh hoạt.
+    State: ENABLED
+    Target:
+      Arn: !Ref AuditFunctionArn
+      RoleArn: !Ref SchedulerRoleArn  # Scheduler dùng role này để gọi Lambda.
+      # mode giúp handler.py nhận diện audit theo lịch. Scheduler điền giờ chạy và ARN.
+      Input: '{"mode":"scheduled","scheduled_time":"<aws.scheduler.scheduled-time>","schedule_arn":"<aws.scheduler.schedule-arn>"}'

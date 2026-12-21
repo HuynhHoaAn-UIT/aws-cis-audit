@@ -76,6 +76,15 @@ class TrailEvaluationTests(unittest.TestCase):
         from controls import cis_4_2_cloudtrail_validation as control
 
         resource = {'scope': {'regions': ['us-east-1']}, 'gaps': [], 'trails': {}}
-        self.assertEqual(control.check(resource)[1], 'FAIL')
+        # CIS v7.1.0 p170 checks the flag on each existing trail.
+        _, status, _, evidence = control.check(resource)
+        self.assertEqual(status, 'NOT_VERIFIED')
+        self.assertEqual(json.loads(evidence)['actual']['applicability'], 'not_applicable')
+        resource['gaps'] = ['us-east-1 CloudTrail DescribeTrails: AccessDenied']
+        _, status, _, evidence = control.check(resource)
+        self.assertEqual(status, 'ERROR')
+        self.assertIn('AccessDenied', json.loads(evidence)['coverage_gaps'][0])
+        self.assertEqual(json.loads(evidence)['actual']['applicability'], 'unknown')
+        resource['gaps'] = []
         resource['trails'][TRAIL] = {'trail': {'HomeRegion': 'us-east-1', 'LogFileValidationEnabled': 'true'}}
         self.assertEqual(control.check(resource)[1], 'ERROR')
