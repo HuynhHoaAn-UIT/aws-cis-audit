@@ -1,7 +1,8 @@
-# Điểm vào của Lambda là handler.handler. Khi chạy theo lịch, Lambda xét mọi nhóm.
-# Với sự kiện RDS hoặc CloudTrail, Lambda chỉ xét nhóm có tài nguyên khớp.
-# DB_ID và TRAIL_ARN xác định tài nguyên. ENABLED_CONTROLS lọc các mã cần chạy.
-# Lambda ghi kết quả vào log rồi chuyển dữ liệu cho report.py để gửi báo cáo.
+"""Audit CIS. AWS Lambda gọi handler(event, context) cho mỗi lần thực thi.
+
+Đọc handler() trước, sau đó theo nhánh 1 (sự kiện) hoặc 2 (lịch).
+Cả hai nhánh trả kết quả về finish_audit() để ghi log và gửi báo cáo.
+"""
 import json
 import os
 from collections import Counter, defaultdict
@@ -21,32 +22,88 @@ import security_group_inventory
 import trail_inventory
 
 
+# DÙNG CHUNG — Nhận dữ liệu từ EventBridge và chọn luồng audit.
+def handler(event, context):
+    def log(action, **fields):
+        print(json.dumps({"request_id": context.aws_request_id, "action": action, **fields},
+                         ensure_ascii=False))
+
+    # ID cấu hình dùng để đối chiếu sự kiện và để audit theo lịch khi tắt Discovery.
+    targets = {"rds": os.environ.get("DB_ID", ""), "trail": os.environ.get("TRAIL_ARN", ""),
+               "s3": os.environ.get("S3_BUCKET", ""),
+               "ec2": os.environ.get("EC2_INSTANCE_ID", ""),
+               "monitoring": os.environ.get("AWS_REGION", ""),
+               "securityhub": os.environ.get("AWS_REGION", "")}
+    mode, groups = select_groups(event, targets["rds"], targets["trail"])
+    log("audit_started", mode=mode, trigger_ref=event.get("id") or event.get("schedule_arn"))
+    scan = None
+
+    # 1. Theo sự kiện: nếu không khớp, groups rỗng nên không gọi API đọc tài nguyên.
+    if mode != "scheduled":
+        rows = audit_configured_groups(groups, targets, context)
+
+    # 2. Theo lịch: tự tìm tài nguyên hoặc dùng cấu hình có sẵn nếu tắt Discovery.
+    else:
+        if discovery_enabled():
+            scan = Discovery(context, log)
+            rows = scan.run()
+        else:
+            rows = audit_configured_groups(groups, targets, context)
+
+    return finish_audit(rows, scan, context, log)
+
+
 def select_groups(event, db, trail):
-    # Scheduler truyền Input cố định. EventBridge rule chuyển nguyên event dịch vụ.
+    """Lịch xét mọi nhóm. Sự kiện chỉ xét nhóm vượt qua điều kiện lọc."""
     if event.get("mode") == "scheduled":
         return "scheduled", list(GROUPS)
-    detail = event.get("detail", {})
-    if (event.get("detail-type") == "AWS API Call via CloudTrail"
-            and not detail.get("errorCode")):
-        service = detail.get("eventSource")
-        name = detail.get("eventName")
-        if ((event.get("source") == "aws.cloudwatch" and service == "monitoring.amazonaws.com"
-             and name in ("PutMetricAlarm", "DeleteAlarms", "EnableAlarmActions", "DisableAlarmActions"))
-                or (event.get("source") == "aws.logs" and service == "logs.amazonaws.com"
-                    and name in ("PutMetricFilter", "DeleteMetricFilter"))):
-            return "monitoring-event", ["monitoring"]
-    if (db and event.get("source") == "aws.rds" and event.get("detail-type") == "RDS DB Instance Event"
-            and detail.get("SourceIdentifier") == db):
-        return "rds-event", ["rds"]
-    if (trail and event.get("source") == "aws.cloudtrail" and event.get("detail-type") == "AWS API Call via CloudTrail"
-            and detail.get("eventSource") == "cloudtrail.amazonaws.com"
-            and detail.get("eventName") in ("CreateTrail", "UpdateTrail", "DeleteTrail",
-                                            "StartLogging", "StopLogging", "PutEventSelectors")
-            and not detail.get("errorCode")
-            and ((detail.get("requestParameters") or {}).get("name") or
-                 (detail.get("requestParameters") or {}).get("trailName")) in (trail, trail.split("/")[-1])):
-        return "trail-event", ["trail"]
-    return "ignored", []
+    return select_event_groups(event, db, trail)
+
+
+def audit_configured_groups(groups, targets, context):
+    """Đọc cấu hình AWS rồi gọi check() cho từng tiêu chí được bật."""
+    enabled = set(os.environ.get("ENABLED_CONTROLS", "3.2.1,3.2.2,4.5").replace(" ", "").split(","))
+    rows = []
+    inventory = None
+    for group in groups:
+        checks = [module for module in GROUPS[group] if module.CONTROL_ID in enabled]
+        if not checks:
+            continue
+        identifier = targets.get(group, "scheduled account scope")
+        if not identifier and group not in ("s3", "ec2"):
+            rows.extend((module.CONTROL_ID, "ERROR", "(not configured)", f"Missing target for {group}")
+                        for module in checks)
+            continue
+        try:
+            if group in targets:
+                resource = read_resource(group, identifier)
+            else:
+                if inventory is None:
+                    inventory = AuditInventory(os.environ["AWS_REGION"], os.environ.get("AUDIT_REGIONS", ""),
+                                               os.environ.get("AUDIT_EXPECTED_ACCOUNT", ""),
+                                               getattr(context, "get_remaining_time_in_millis", None))
+                if group == "trail_inventory":
+                    resource = trail_inventory.collect(inventory, enabled)
+                    if "5.5" in enabled:
+                        resource["monitoring"] = cloudtrail_monitoring.collect(inventory, resource["trails"])
+                elif group == "security_group_inventory":
+                    resource = security_group_inventory.collect(
+                        inventory, enabled, os.environ.get("AUDIT_MANAGEMENT_PORTS", ""))
+                elif group == "frontend_inventory":
+                    resource = frontend_inventory.collect(
+                        inventory, include_classic=os.environ.get("AUDIT_CLASSIC_ELB", "true").lower() != "false")
+                else:
+                    raise ValueError(f"Unsupported audit group: {group}")
+        except (BotoCoreError, ClientError) as exc:
+            rows.extend((module.CONTROL_ID, "ERROR", identifier or group, str(exc)) for module in checks)
+            continue
+        for item in (resource if group in ("s3", "ec2") else [resource]):
+            for module in checks:
+                try:
+                    rows.append(module.check(item))
+                except (BotoCoreError, ClientError) as exc:
+                    rows.append((module.CONTROL_ID, "ERROR", identifier or group, str(exc)))
+    return rows
 
 
 def get_region():
@@ -118,6 +175,98 @@ def read_resource(group, identifier):
     raise ValueError(f"Unsupported resource group: {group}")
 
 
+def finish_audit(rows, scan, context, log):
+    """Mỗi dòng kết quả gồm mã CIS, trạng thái, ID tài nguyên và bằng chứng."""
+    if scan and not rows:
+        log("audit_summary", total=0, counts={})
+        return {"status": "incomplete" if scan.gaps else "empty", "total": 0}
+    if not rows:
+        log("ignored", reason="no matching enabled control")
+        return {"status": "ignored"}
+    for control, status, resource_id, note in rows:
+        if len(note) <= 16000:
+            log("control_result", control=control, status=status, resource=resource_id, evidence=note)
+            continue
+        parts = range(0, len(note), 16000)
+        log("control_result", control=control, status=status, resource=resource_id, evidence_chunks=len(parts))
+        for part, start in enumerate(parts, 1):
+            log("control_evidence_chunk", control=control, resource=resource_id, part=part,
+                evidence=note[start:start + 16000])
+    counts = Counter(row[1] for row in rows)
+    log("audit_summary", total=len(rows), counts=dict(counts))
+    # Emit an opt-in EventBridge finding only for the explicitly approved CIS 4.5 trail.
+    # Never publish a write-trigger for missing/incomplete evidence or other controls.
+    if os.environ.get("AUTO_REMEDIATE_CIS_4_5") == "true":
+        approved_arn = os.environ.get("REMEDIATION_TRAIL_ARN", "")
+        approved_region = os.environ.get("AWS_REGION", "")
+        for control, status, resource_id, note in rows:
+            if (control, status, resource_id, note) != ("4.5", "FAIL", approved_arn, "KmsKeyId is empty"):
+                continue
+            if resource_id.split(":")[3] != approved_region:
+                log("remediation_event_skipped", reason="trail outside remediation region")
+                continue
+            try:
+                response = boto3.client("events", region_name=approved_region).put_events(Entries=[{
+                    "Source": "custom.cis.audit",
+                    "DetailType": "CIS Control Failed",
+                    "Detail": json.dumps({"control_id": "4.5", "resource_arn": resource_id,
+                                          "finding": "KmsKeyId is empty",
+                                          "audit_request_id": context.aws_request_id}),
+                    "EventBusName": "default",
+                }])
+                if response.get("FailedEntryCount"):
+                    log("remediation_event_failed", failed=response.get("Entries", []))
+                else:
+                    log("remediation_event_published", control=control, resource=resource_id)
+            except (BotoCoreError, ClientError) as exc:
+                log("remediation_event_failed", error=type(exc).__name__)
+    publication = publish_live("audit", os.environ, context, boto3.client,
+                               lambda *identity: audit_document(rows, *identity))
+    topic = os.environ.get("AUDIT_TOPIC_ARN")
+    service = "sns" if topic else "ses"
+    options = {"report_info": notification_text(publication)} if publication else {}
+    if scan:
+        return scan.notify(context, topic, publication, **options)
+    try:
+        result = send_report(boto3.client(service), counts, rows, topic, **options)
+    except Exception as exc:
+        save_notification(publication, {"status": "FAILED", "error": type(exc).__name__})
+        raise
+    log(f"{service}_accepted", message_id=result[f"{service}_message_id"])
+    save_notification(publication, {"status": "ACCEPTED", "service": service,
+                                    "message_id": result[f"{service}_message_id"]})
+    return result
+
+
+# 1. THEO SỰ KIỆN — EventBridge chuyển sự kiện dịch vụ vào event.
+def select_event_groups(event, db, trail):
+    # Ví dụ RDS: SourceIdentifier phải trùng DB_ID. Sau đó read_resource()
+    # gọi describe_db_instances để lấy cấu hình hiện tại của đúng DB này.
+    detail = event.get("detail", {})
+    if (event.get("detail-type") == "AWS API Call via CloudTrail"
+            and not detail.get("errorCode")):
+        service = detail.get("eventSource")
+        name = detail.get("eventName")
+        if ((event.get("source") == "aws.cloudwatch" and service == "monitoring.amazonaws.com"
+             and name in ("PutMetricAlarm", "DeleteAlarms", "EnableAlarmActions", "DisableAlarmActions"))
+                or (event.get("source") == "aws.logs" and service == "logs.amazonaws.com"
+                    and name in ("PutMetricFilter", "DeleteMetricFilter"))):
+            return "monitoring-event", ["monitoring"]
+    if (db and event.get("source") == "aws.rds" and event.get("detail-type") == "RDS DB Instance Event"
+            and detail.get("SourceIdentifier") == db):
+        return "rds-event", ["rds"]
+    if (trail and event.get("source") == "aws.cloudtrail" and event.get("detail-type") == "AWS API Call via CloudTrail"
+            and detail.get("eventSource") == "cloudtrail.amazonaws.com"
+            and detail.get("eventName") in ("CreateTrail", "UpdateTrail", "DeleteTrail",
+                                            "StartLogging", "StopLogging", "PutEventSelectors")
+            and not detail.get("errorCode")
+            and ((detail.get("requestParameters") or {}).get("name") or
+                 (detail.get("requestParameters") or {}).get("trailName")) in (trail, trail.split("/")[-1])):
+        return "trail-event", ["trail"]
+    return "ignored", []
+
+
+# 2. THEO LỊCH — Chỉ dùng Discovery khi mode là scheduled và có bật tự động quét.
 def discovery_enabled():
     # Keep existing explicitly targeted deployments compatible until updated.
     legacy = any(os.getenv(key) for key in ("DB_ID", "TRAIL_ARN", "ENABLED_CONTROLS"))
@@ -170,6 +319,8 @@ def monitoring_views(inv, trails, gaps):
 
 
 class Discovery:
+    """run() chọn dịch vụ theo các tiêu chí đang bật, check() lưu kết quả vào self.rows."""
+
     def __init__(self, context, log):
         self.log = log
         self.rows = []
@@ -349,122 +500,3 @@ class Discovery:
         self.log(f"{service}_accepted", message_id=message_id)
         save_notification(publication, {"status": "ACCEPTED", "service": service, "message_id": message_id})
         return {**result, "total": len(rows)}
-
-
-def handler(event, context):
-    def log(action, **fields):
-        print(json.dumps({"request_id": context.aws_request_id, "action": action, **fields},
-                         ensure_ascii=False))
-
-    targets = {"rds": os.environ.get("DB_ID", ""), "trail": os.environ.get("TRAIL_ARN", ""),
-               "s3": os.environ.get("S3_BUCKET", ""),
-               "ec2": os.environ.get("EC2_INSTANCE_ID", ""),
-               "monitoring": os.environ.get("AWS_REGION", ""),
-               "securityhub": os.environ.get("AWS_REGION", "")}
-    mode, groups = select_groups(event, targets["rds"], targets["trail"])
-    enabled = set(os.environ.get("ENABLED_CONTROLS", "3.2.1,3.2.2,4.5").replace(" ", "").split(","))
-    rows = []
-    inventory = None
-    log("audit_started", mode=mode, trigger_ref=event.get("id") or event.get("schedule_arn"))
-    scan = None
-    if mode == "scheduled" and discovery_enabled():
-        scan = Discovery(context, log)
-        rows = scan.run()
-        groups = []
-    for group in groups:
-        checks = [module for module in GROUPS[group] if module.CONTROL_ID in enabled]
-        if not checks:
-            continue
-        identifier = targets.get(group, "scheduled account scope")
-        if not identifier and group not in ("s3", "ec2"):
-            rows.extend((module.CONTROL_ID, "ERROR", "(not configured)", f"Missing target for {group}")
-                        for module in checks)
-            continue
-        try:
-            if group in targets:
-                resource = read_resource(group, identifier)
-            else:
-                if inventory is None:
-                    inventory = AuditInventory(os.environ["AWS_REGION"], os.environ.get("AUDIT_REGIONS", ""),
-                                               os.environ.get("AUDIT_EXPECTED_ACCOUNT", ""),
-                                               getattr(context, "get_remaining_time_in_millis", None))
-                if group == "trail_inventory":
-                    resource = trail_inventory.collect(inventory, enabled)
-                    if "5.5" in enabled:
-                        resource["monitoring"] = cloudtrail_monitoring.collect(inventory, resource["trails"])
-                elif group == "security_group_inventory":
-                    resource = security_group_inventory.collect(
-                        inventory, enabled, os.environ.get("AUDIT_MANAGEMENT_PORTS", ""))
-                elif group == "frontend_inventory":
-                    resource = frontend_inventory.collect(
-                        inventory, include_classic=os.environ.get("AUDIT_CLASSIC_ELB", "true").lower() != "false")
-                else:
-                    raise ValueError(f"Unsupported audit group: {group}")
-        except (BotoCoreError, ClientError) as exc:
-            rows.extend((module.CONTROL_ID, "ERROR", identifier or group, str(exc)) for module in checks)
-            continue
-        for item in (resource if group in ("s3", "ec2") else [resource]):
-            for module in checks:
-                try:
-                    rows.append(module.check(item))
-                except (BotoCoreError, ClientError) as exc:
-                    rows.append((module.CONTROL_ID, "ERROR", identifier or group, str(exc)))
-    if scan and not rows:
-        log("audit_summary", total=0, counts={})
-        return {"status": "incomplete" if scan.gaps else "empty", "total": 0}
-    if not rows:
-        log("ignored", reason="no matching enabled control")
-        return {"status": "ignored"}
-    for control, status, resource_id, note in rows:
-        if len(note) <= 16000:
-            log("control_result", control=control, status=status, resource=resource_id, evidence=note)
-            continue
-        parts = range(0, len(note), 16000)
-        log("control_result", control=control, status=status, resource=resource_id, evidence_chunks=len(parts))
-        for part, start in enumerate(parts, 1):
-            log("control_evidence_chunk", control=control, resource=resource_id, part=part,
-                evidence=note[start:start + 16000])
-    counts = Counter(row[1] for row in rows)
-    log("audit_summary", total=len(rows), counts=dict(counts))
-    # Emit an opt-in EventBridge finding only for the explicitly approved CIS 4.5 trail.
-    # Never publish a write-trigger for missing/incomplete evidence or other controls.
-    if os.environ.get("AUTO_REMEDIATE_CIS_4_5") == "true":
-        approved_arn = os.environ.get("REMEDIATION_TRAIL_ARN", "")
-        approved_region = os.environ.get("AWS_REGION", "")
-        for control, status, resource_id, note in rows:
-            if (control, status, resource_id, note) != ("4.5", "FAIL", approved_arn, "KmsKeyId is empty"):
-                continue
-            if resource_id.split(":")[3] != approved_region:
-                log("remediation_event_skipped", reason="trail outside remediation region")
-                continue
-            try:
-                response = boto3.client("events", region_name=approved_region).put_events(Entries=[{
-                    "Source": "custom.cis.audit",
-                    "DetailType": "CIS Control Failed",
-                    "Detail": json.dumps({"control_id": "4.5", "resource_arn": resource_id,
-                                          "finding": "KmsKeyId is empty",
-                                          "audit_request_id": context.aws_request_id}),
-                    "EventBusName": "default",
-                }])
-                if response.get("FailedEntryCount"):
-                    log("remediation_event_failed", failed=response.get("Entries", []))
-                else:
-                    log("remediation_event_published", control=control, resource=resource_id)
-            except (BotoCoreError, ClientError) as exc:
-                log("remediation_event_failed", error=type(exc).__name__)
-    publication = publish_live("audit", os.environ, context, boto3.client,
-                               lambda *identity: audit_document(rows, *identity))
-    topic = os.environ.get("AUDIT_TOPIC_ARN")
-    service = "sns" if topic else "ses"
-    options = {"report_info": notification_text(publication)} if publication else {}
-    if scan:
-        return scan.notify(context, topic, publication, **options)
-    try:
-        result = send_report(boto3.client(service), counts, rows, topic, **options)
-    except Exception as exc:
-        save_notification(publication, {"status": "FAILED", "error": type(exc).__name__})
-        raise
-    log(f"{service}_accepted", message_id=result[f"{service}_message_id"])
-    save_notification(publication, {"status": "ACCEPTED", "service": service,
-                                    "message_id": result[f"{service}_message_id"]})
-    return result
