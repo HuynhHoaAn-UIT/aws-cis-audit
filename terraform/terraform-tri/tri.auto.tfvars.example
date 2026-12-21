@@ -1,0 +1,7 @@
+region   = "us-east-1"
+lab_name = "nt542-tri-cis"
+email    = "24521831@gm.uit.edu.vn"
+
+# Vòng 1 (thu bằng chứng FAIL): đặt hardened = false
+# Vòng 2 (sau khắc phục):       đổi hardened = true rồi chạy lại terraform apply
+hardened = false

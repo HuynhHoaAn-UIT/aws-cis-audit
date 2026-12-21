@@ -21,7 +21,7 @@ class ScheduledDiscovery(AuditFixture, unittest.TestCase):
     def setUp(self):
         super().setUp()
         for name in ("sts", "ec2", "cloudfront", "elbv2", "elb", "apigateway", "apigatewayv2",
-                     "securityhub", "logs"):
+                     "logs"):
             self.clients[name] = Mock()
         self.clients["sts"].get_caller_identity.return_value = {
             "Account": OWNER, "Arn": f"arn:aws:sts::{OWNER}:assumed-role/demo/session"}
@@ -42,7 +42,7 @@ class ScheduledDiscovery(AuditFixture, unittest.TestCase):
         self.clients["elb"].describe_load_balancers.return_value = {"LoadBalancerDescriptions": []}
         self.clients["apigateway"].get_rest_apis.return_value = {"items": []}
         self.clients["apigatewayv2"].get_apis.return_value = {"Items": []}
-        self.clients["securityhub"].describe_hub.return_value = {}
+        self.clients["kms"].list_keys.return_value = {"Keys": []}
         self.clients["cloudtrail"].describe_trails.return_value = {"trailList": []}
         self.clients["rds"].describe_db_instances.return_value = {"DBInstances": []}
 
@@ -75,20 +75,20 @@ class ScheduledDiscovery(AuditFixture, unittest.TestCase):
                             {"DBInstances": [DB, dict(DB, DBInstanceIdentifier="new", StorageEncrypted=False)]}]
         result = self.invoke(AUDIT_DISCOVERY="true", DB_ID="old", TRAIL_ARN=TRAIL, ENABLED_CONTROLS="4.5")
         self.assertEqual(read.call_args_list, [call(), call(Marker="page2")])
-        self.assertEqual(result["total"], 10)
+        self.assertEqual(result["total"], 8)
         body = self.message()
         self.assertIn("[PASS] 3.2.1", body)
         self.assertIn("[FAIL] 3.2.1", body)
         self.assertIn("us-east-1/existing", body)
         self.assertIn("us-east-1/new", body)
-        for absent in ("CloudTrail", "Security Hub", "security group", "4.10", "5.3"):
+        for absent in ("CloudTrail", "KMS", "security group", "4.10", "5.3"):
             self.assertNotIn(absent, body)
 
     def test_denied_service_only_in_logs(self):
         self.clients["cloudtrail"].describe_trails.side_effect = ClientError(
             {"Error": {"Code": "AccessDenied"}}, "DescribeTrails")
         self.clients["rds"].describe_db_instances.return_value = {"DBInstances": [DB]}
-        self.assertEqual(self.invoke()["total"], 5)
+        self.assertEqual(self.invoke()["total"], 4)
         self.assertTrue(any("AccessDenied" in row.get("reason", "") for row in self.logs))
         body = self.message()
         self.assertIn("Incomplete coverage", body)
@@ -128,11 +128,14 @@ class ScheduledDiscovery(AuditFixture, unittest.TestCase):
         ct.get_trail_status.return_value = {"IsLogging": True}
         ct.get_event_selectors.return_value = {"EventSelectors": [
             {"IncludeManagementEvents": True, "ReadWriteType": "All"}]}
-        self.clients["kms"].describe_key.return_value = {"KeyMetadata": {"KeyManager": "CUSTOMER"}}
+        self.clients["kms"].list_keys.return_value = {"Keys": [{"KeyId": "key"}]}
+        self.clients["kms"].describe_key.return_value = {"KeyMetadata": {
+            "KeyId": "key", "Arn": f"arn:aws:kms:{REGION}:{OWNER}:key/key",
+            "KeyManager": "CUSTOMER", "KeyState": "Enabled", "KeySpec": "SYMMETRIC_DEFAULT"}}
+        self.clients["kms"].get_key_rotation_status.return_value = {"KeyRotationEnabled": True}
         self.clients["logs"].describe_log_groups.return_value = {"logGroups": [
             {"logGroupName": "trail", "arn": trail["CloudWatchLogsLogGroupArn"]}]}
         self.clients["logs"].describe_metric_filters.return_value = {"metricFilters": []}
-        self.clients["securityhub"].describe_hub.return_value = {"HubArn": f"arn:aws:securityhub:{REGION}:{OWNER}:hub/default"}
         network = fixture()
         frontend = {"scope": network["scope"], "gaps": [], "frontends": [
             {"resource": "example", "region": REGION, "service": "alb", "logging": False}]}
@@ -167,7 +170,7 @@ class ScheduledDiscovery(AuditFixture, unittest.TestCase):
     def test_large_result_stays_within_sns_limit(self):
         self.clients["rds"].describe_db_instances.return_value = {
             "DBInstances": [dict(DB, DBInstanceIdentifier=f"instance-{i}") for i in range(850)]}
-        self.assertEqual(self.invoke()["total"], 4250)
+        self.assertEqual(self.invoke()["total"], 3400)
         body = self.message()
         self.assertLess(len(body.encode()), 262144)
         self.assertIn("More results in CloudWatch", body)

@@ -10,12 +10,12 @@ File hướng dẫn này nằm ngoài gói triển khai. Chỉ sao chép phần 
 
 | Nhóm | Dữ liệu của một lần gọi | Control tham khảo |
 | --- | --- | --- |
-| `rds` | Một DB instance có `DBInstanceIdentifier` và các cờ cấu hình | 3.2.1, 3.2.2, 3.2.3, 3.2.4, RDS-EXTRA-01 |
+| `rds` | Một DB instance có `DBInstanceIdentifier` và các cờ cấu hình | 3.2.1, 3.2.2, 3.2.3, 3.2.4 |
 | `trail` | Một trail có `TrailARN`, thông tin khóa KMS nếu có | 4.5 |
+| `kms` | Một customer-managed symmetric CMK (`KeyId`, `KeyRotationEnabled`) | 4.6 |
 | `trail_inventory` | `scope`, `gaps`, `trails` theo ARN và dữ liệu monitoring khi cần | 4.1, 4.2, 5.5 |
 | `frontend_inventory` | `scope`, `gaps` và danh sách `frontends` | 4.10 |
-| `monitoring` | `region`, `filters`, `alarms`, `subscriptions` | 5.3, 5.4 |
-| `securityhub` | `region` và `hub` | 5.16 |
+| `monitoring` | `region`, `filters`, `alarms`, `subscriptions` | 5.3, 5.4, 5.10 |
 | `security_group_inventory` | `scope`, `gaps`, dữ liệu VPC, nhóm, rule và ENI theo Region trong `regional` | 6.4, 6.5 |
 
 ## Mẫu chung

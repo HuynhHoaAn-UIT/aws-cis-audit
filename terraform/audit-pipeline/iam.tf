@@ -51,7 +51,7 @@ resource "aws_iam_role_policy" "audit" {
           "ec2:DescribeVpcs", "ec2:DescribeSecurityGroups", "ec2:DescribeSecurityGroupRules",
           "ec2:DescribeNetworkInterfaces", "elasticloadbalancing:DescribeLoadBalancers",
           "elasticloadbalancing:DescribeLoadBalancerAttributes", "elasticloadbalancing:DescribeListeners",
-          "cloudwatch:DescribeAlarms", "securityhub:DescribeHub"
+          "cloudwatch:DescribeAlarms", "kms:ListKeys"
         ]
         Resource  = "*"
         Condition = { StringEquals = { "aws:RequestedRegion" = local.regions } }
@@ -69,7 +69,7 @@ resource "aws_iam_role_policy" "audit" {
         Effect = "Allow"
         Action = [
           "cloudtrail:GetTrail", "cloudtrail:GetTrailStatus", "cloudtrail:GetEventSelectors",
-          "kms:DescribeKey", "sns:GetTopicAttributes", "sns:ListSubscriptionsByTopic"
+          "kms:DescribeKey", "kms:GetKeyRotationStatus", "sns:GetTopicAttributes", "sns:ListSubscriptionsByTopic"
         ]
         Resource = [
           "arn:${local.partition}:cloudtrail:*:${local.account}:trail/*",

@@ -107,14 +107,14 @@ def read_resource(group, identifier):
         return read_ec2_resources(identifier)
     if group == "monitoring":
         return collect(identifier)
-    if group == "securityhub":
-        client = boto3.client("securityhub", region_name=identifier)
-        try:
-            return {"region": identifier, "hub": client.describe_hub()}
-        except client.exceptions.ResourceNotFoundException:
-            return {"region": identifier, "hub": None}
-        # InvalidAccessException is ambiguous (disabled Hub or permission issue).
-        # Let the handler report ERROR instead of claiming a proven FAIL.
+    if group == "kms":
+        client = boto3.client("kms", region_name=get_region())
+        meta = dict(client.describe_key(KeyId=identifier)["KeyMetadata"])
+        if (meta.get("KeyManager") == "CUSTOMER" and meta.get("KeyState") == "Enabled"
+                and meta.get("KeySpec", "SYMMETRIC_DEFAULT") == "SYMMETRIC_DEFAULT"):
+            meta["KeyRotationEnabled"] = client.get_key_rotation_status(
+                KeyId=meta["KeyId"])["KeyRotationEnabled"]
+        return meta
     raise ValueError(f"Unsupported resource group: {group}")
 
 
@@ -286,11 +286,24 @@ class Discovery:
         if data["frontends"]:
             self.check("frontend_inventory", data)
 
-    def hubs(self):
+    def kms_keys(self):
+        seen = set()
         for region in self.inv.scope["regions"]:
-            hub = self.inv.read(self.gaps, "securityhub", "describe_hub", region)
-            if hub and hub.get("HubArn"):
-                self.check("securityhub", {"region": region, "hub": hub})
+            for key in self.inv.pages(self.gaps, "kms", "list_keys", region, "Keys", token_out="Marker"):
+                key_id = key.get("KeyId")
+                if not key_id or (region, key_id) in seen:
+                    continue
+                seen.add((region, key_id))
+                described = self.inv.read(self.gaps, "kms", "describe_key", region, KeyId=key_id)
+                meta = dict((described or {}).get("KeyMetadata") or {})
+                if (meta.get("KeyManager") != "CUSTOMER" or meta.get("KeyState") != "Enabled"
+                        or meta.get("KeySpec", "SYMMETRIC_DEFAULT") != "SYMMETRIC_DEFAULT"):
+                    continue
+                rotation = self.inv.read(self.gaps, "kms", "get_key_rotation_status", region, KeyId=key_id)
+                if not rotation or "KeyRotationEnabled" not in rotation:
+                    continue
+                meta["KeyRotationEnabled"] = rotation["KeyRotationEnabled"]
+                self.check("kms", meta, region)
 
     def run(self):
         self.log("discovery_started", scope=self.inv.scope, controls=sorted(self.enabled))
@@ -298,8 +311,8 @@ class Discovery:
             for groups, collect in [(("rds",), self.databases),
                                     (("ec2",), self.instances),
                                     (("s3",), self.buckets),
+                                    (("kms",), self.kms_keys),
                                     (("trail", "trail_inventory", "monitoring"), self.trails),
-                                    (("securityhub",), self.hubs),
                                     (("security_group_inventory",), self.network),
                                     (("frontend_inventory",), self.frontends)]:
                 if any(self.checks[group] for group in groups):
@@ -359,8 +372,8 @@ def handler(event, context):
     targets = {"rds": os.environ.get("DB_ID", ""), "trail": os.environ.get("TRAIL_ARN", ""),
                "s3": os.environ.get("S3_BUCKET", ""),
                "ec2": os.environ.get("EC2_INSTANCE_ID", ""),
-               "monitoring": os.environ.get("AWS_REGION", ""),
-               "securityhub": os.environ.get("AWS_REGION", "")}
+               "kms": os.environ.get("KEY_ID", ""),
+               "monitoring": os.environ.get("AWS_REGION", "")}
     mode, groups = select_groups(event, targets["rds"], targets["trail"])
     enabled = set(os.environ.get("ENABLED_CONTROLS", "3.2.1,3.2.2,4.5").replace(" ", "").split(","))
     rows = []
