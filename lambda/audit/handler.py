@@ -460,7 +460,7 @@ def handler(event, context):
     if scan:
         return scan.notify(context, topic, publication, **options)
     try:
-        result = send_report(boto3.client(service), counts, rows, topic, request_id=context.aws_request_id, **options)
+        result = send_report(boto3.client(service), counts, rows, topic, **options)
     except Exception as exc:
         save_notification(publication, {"status": "FAILED", "error": type(exc).__name__})
         raise
