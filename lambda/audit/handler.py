@@ -28,12 +28,13 @@ def handler(event, context):
     targets = {"rds": os.environ.get("DB_ID", ""), "trail": os.environ.get("TRAIL_ARN", ""),
                "s3": os.environ.get("S3_BUCKET", ""),
                "ec2": os.environ.get("EC2_INSTANCE_ID", ""),
-               "monitoring": os.environ.get("AWS_REGION", ""),
-               "securityhub": os.environ.get("AWS_REGION", "")}
+               "kms": os.environ.get("KEY_ID", ""),
+               "monitoring": os.environ.get("AWS_REGION", "")}
     mode, groups = select_groups(event, targets["rds"], targets["trail"])
     log("audit_started", mode=mode, trigger_ref=event.get("id") or event.get("schedule_arn"))
-    run_audit = audit_scheduled if mode == "scheduled" else audit_event
-    return run_audit(groups, targets, context, log)
+    if mode == "scheduled":
+        return audit_scheduled(groups, targets, context, log, controls=event.get("controls"))
+    return audit_event(groups, targets, context, log)
 
 
 def select_groups(event, db, trail):
@@ -147,14 +148,14 @@ def read_resource(group, identifier):
         return read_ec2_resources(identifier)
     if group == "monitoring":
         return collect(identifier)
-    if group == "securityhub":
-        client = boto3.client("securityhub", region_name=identifier)
-        try:
-            return {"region": identifier, "hub": client.describe_hub()}
-        except client.exceptions.ResourceNotFoundException:
-            return {"region": identifier, "hub": None}
-        # InvalidAccessException is ambiguous (disabled Hub or permission issue).
-        # Let the handler report ERROR instead of claiming a proven FAIL.
+    if group == "kms":
+        client = boto3.client("kms", region_name=get_region())
+        meta = dict(client.describe_key(KeyId=identifier)["KeyMetadata"])
+        if (meta.get("KeyManager") == "CUSTOMER" and meta.get("KeyState") == "Enabled"
+                and meta.get("KeySpec", "SYMMETRIC_DEFAULT") == "SYMMETRIC_DEFAULT"):
+            meta["KeyRotationEnabled"] = client.get_key_rotation_status(
+                KeyId=meta["KeyId"])["KeyRotationEnabled"]
+        return meta
     raise ValueError(f"Unsupported resource group: {group}")
 
 
@@ -257,11 +258,11 @@ def select_event_groups(event, db, trail):
 
 
 # 2. AUDIT THEO LỊCH
-def audit_scheduled(groups, targets, context, log):
+def audit_scheduled(groups, targets, context, log, controls=None):
     """Tự tìm tài nguyên trong phạm vi audit hoặc dùng các mục tiêu đã cấu hình."""
     scan = None
     if discovery_enabled():
-        scan = Discovery(context, log)
+        scan = Discovery(context, log, controls=controls)
         rows = scan.run()
     else:
         # Khi tắt Discovery, vẫn kiểm tra các nhóm có tiêu chí được bật.
@@ -323,7 +324,7 @@ def monitoring_views(inv, trails, gaps):
 class Discovery:
     """run() chọn dịch vụ theo các tiêu chí đang bật, check() lưu kết quả vào self.rows."""
 
-    def __init__(self, context, log):
+    def __init__(self, context, log, controls=None):
         self.log = log
         self.rows = []
         self.inv = AuditInventory(os.environ["AWS_REGION"], os.getenv("AUDIT_REGIONS", ""),
@@ -331,7 +332,12 @@ class Discovery:
                                   getattr(context, "get_remaining_time_in_millis", None))
         self.gaps = list(self.inv.gaps)
         registered = {m.CONTROL_ID for modules in GROUPS.values() for m in modules}
-        requested = {x.strip() for x in os.getenv("AUDIT_DISCOVERY_CONTROLS", "").split(",") if x.strip()}
+        if isinstance(controls, (list, tuple, set)):
+            requested = {str(x).strip() for x in controls if str(x).strip()}
+        elif isinstance(controls, str) and controls.strip():
+            requested = {x.strip() for x in controls.split(",") if x.strip()}
+        else:
+            requested = {x.strip() for x in os.getenv("AUDIT_DISCOVERY_CONTROLS", "").split(",") if x.strip()}
         self.enabled = (requested or registered) & registered
         if requested - registered:
             self.gaps.append("Unknown controls: " + ", ".join(sorted(requested - registered)))
@@ -439,11 +445,24 @@ class Discovery:
         if data["frontends"]:
             self.check("frontend_inventory", data)
 
-    def hubs(self):
+    def kms_keys(self):
+        seen = set()
         for region in self.inv.scope["regions"]:
-            hub = self.inv.read(self.gaps, "securityhub", "describe_hub", region)
-            if hub and hub.get("HubArn"):
-                self.check("securityhub", {"region": region, "hub": hub})
+            for key in self.inv.pages(self.gaps, "kms", "list_keys", region, "Keys", token_out="Marker"):
+                key_id = key.get("KeyId")
+                if not key_id or (region, key_id) in seen:
+                    continue
+                seen.add((region, key_id))
+                described = self.inv.read(self.gaps, "kms", "describe_key", region, KeyId=key_id)
+                meta = dict((described or {}).get("KeyMetadata") or {})
+                if (meta.get("KeyManager") != "CUSTOMER" or meta.get("KeyState") != "Enabled"
+                        or meta.get("KeySpec", "SYMMETRIC_DEFAULT") != "SYMMETRIC_DEFAULT"):
+                    continue
+                rotation = self.inv.read(self.gaps, "kms", "get_key_rotation_status", region, KeyId=key_id)
+                if not rotation or "KeyRotationEnabled" not in rotation:
+                    continue
+                meta["KeyRotationEnabled"] = rotation["KeyRotationEnabled"]
+                self.check("kms", meta, region)
 
     def run(self):
         self.log("discovery_started", scope=self.inv.scope, controls=sorted(self.enabled))
@@ -451,8 +470,8 @@ class Discovery:
             for groups, collect in [(("rds",), self.databases),
                                     (("ec2",), self.instances),
                                     (("s3",), self.buckets),
+                                    (("kms",), self.kms_keys),
                                     (("trail", "trail_inventory", "monitoring"), self.trails),
-                                    (("securityhub",), self.hubs),
                                     (("security_group_inventory",), self.network),
                                     (("frontend_inventory",), self.frontends)]:
                 if any(self.checks[group] for group in groups):

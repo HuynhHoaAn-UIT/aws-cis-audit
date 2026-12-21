@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="660" viewBox="0 0 1400 660">
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif; }
+      .title { font-size: 28px; font-weight: 800; fill: #0F172A; }
+      .sub { font-size: 16px; font-weight: 500; fill: #475569; }
+      .sec-h { font-size: 20px; font-weight: 800; }
+      .card-h { font-size: 19px; font-weight: 800; fill: #0F172A; }
+      .card-s { font-size: 16px; font-weight: 500; fill: #334155; }
+      .mono { font-family: "SF Mono", Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 700; }
+      .pill { font-size: 16px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A"/>
+    </marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="660" fill="#FFFFFF"/>
+  <text x="700" y="54" text-anchor="middle" class="title">CƠ CHẾ TỰ PHÁT HIỆN TÀI NGUYÊN (AUDIT_DISCOVERY = true)</text>
+  <text x="700" y="84" text-anchor="middle" class="sub">Loại bỏ cấu hình ID thủ công — tự động quét toàn bộ tài nguyên đang tồn tại trong AWS Account</text>
+
+  <!-- TOP: CÁCH CŨ (HARDCODED) -->
+  <rect x="44" y="122" width="1312" height="176" rx="20" fill="#FFF1F2" stroke="#FDA4AF" stroke-width="2"/>
+  <rect x="72" y="142" width="232" height="36" rx="10" fill="#E11D48"/>
+  <text x="188" y="160" class="pill" fill="#FFFFFF">Cách cũ — Khai báo thủ công</text>
+
+  <rect x="72" y="198" width="440" height="74" rx="14" fill="#FFFFFF" stroke="#FDA4AF" stroke-width="1.6" filter="url(#sh)"/>
+  <text x="292" y="228" text-anchor="middle" class="mono" fill="#9F1239">DB_ID · TRAIL_ARN · S3_BUCKET</text>
+  <text x="292" y="256" text-anchor="middle" class="card-s">Phải nhập tay ID từng tài nguyên vào biến môi trường</text>
+
+  <text x="556" y="242" text-anchor="middle" font-size="30px" font-weight="800" fill="#E11D48">→</text>
+
+  <rect x="600" y="198" width="330" height="74" rx="14" fill="#FFFFFF" stroke="#FDA4AF" stroke-width="1.6" filter="url(#sh)"/>
+  <text x="765" y="228" text-anchor="middle" class="card-h" fill="#9F1239">Chỉ quét 1 đối tượng</text>
+  <text x="765" y="256" text-anchor="middle" class="card-s">Dễ bỏ sót khi tạo thêm tài nguyên mới</text>
+
+  <text x="972" y="242" text-anchor="middle" font-size="30px" font-weight="800" fill="#E11D48">→</text>
+
+  <rect x="1014" y="198" width="314" height="74" rx="14" fill="#FFFFFF" stroke="#FDA4AF" stroke-width="1.6" filter="url(#sh)"/>
+  <text x="1171" y="228" text-anchor="middle" class="card-h" fill="#9F1239">Khó mở rộng</text>
+  <text x="1171" y="256" text-anchor="middle" class="card-s">Mỗi lần đổi lab phải sửa lại config</text>
+
+  <!-- BOTTOM: CÁCH MỚI (AUDIT_DISCOVERY = true) -->
+  <rect x="44" y="330" width="1312" height="288" rx="20" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.5"/>
+  <rect x="72" y="352" width="372" height="38" rx="10" fill="#16A34A"/>
+  <text x="258" y="371" class="pill" fill="#FFFFFF">Giải pháp nhóm 4 — AUDIT_DISCOVERY = true</text>
+
+  <!-- Step 1: Lambda Audit -->
+  <rect x="72" y="422" width="270" height="148" rx="16" fill="#FFFFFF" stroke="#F97316" stroke-width="2.2" filter="url(#sh)"/>
+  <rect x="175" y="438" width="64" height="46" rx="10" fill="#EA580C"/>
+  <text x="207" y="461" class="pill" fill="#FFFFFF" font-size="22px">λ</text>
+  <text x="207" y="514" text-anchor="middle" class="card-h">Lambda Audit</text>
+  <text x="207" y="544" text-anchor="middle" class="card-s">EventBridge kích hoạt</text>
+
+  <line x1="342" y1="496" x2="394" y2="496" stroke="#16A34A" stroke-width="4" marker-end="url(#ag)"/>
+
+  <!-- Step 2: Auto-Discovery Grid -->
+  <rect x="402" y="410" width="548" height="176" rx="16" fill="#FFFFFF" stroke="#22C55E" stroke-width="2" filter="url(#sh)"/>
+  <text x="676" y="442" text-anchor="middle" class="card-h" fill="#14532D">Tự gọi AWS API phát hiện tài nguyên đa dịch vụ</text>
+
+  <rect x="424" y="462" width="114" height="44" rx="10" fill="#DBEAFE"/>
+  <text x="481" y="484" class="pill" fill="#1E3A8A">RDS</text>
+
+  <rect x="552" y="462" width="114" height="44" rx="10" fill="#DCFCE7"/>
+  <text x="609" y="484" class="pill" fill="#14532D">S3</text>
+
+  <rect x="680" y="462" width="114" height="44" rx="10" fill="#FFE4E6"/>
+  <text x="737" y="484" class="pill" fill="#9F1239">KMS</text>
+
+  <rect x="808" y="462" width="120" height="44" rx="10" fill="#FFEDD5"/>
+  <text x="868" y="484" class="pill" fill="#9A3412">EC2</text>
+
+  <rect x="424" y="520" width="160" height="44" rx="10" fill="#FCE7F3"/>
+  <text x="504" y="542" class="pill" fill="#9D174D">CloudTrail</text>
+
+  <rect x="598" y="520" width="160" height="44" rx="10" fill="#CCFBF1"/>
+  <text x="678" y="542" class="pill" fill="#0F766E">VPC / SG</text>
+
+  <rect x="772" y="520" width="156" height="44" rx="10" fill="#EDE9FE"/>
+  <text x="850" y="542" class="pill" fill="#5B21B6">Frontends</text>
+
+  <line x1="950" y1="496" x2="1002" y2="496" stroke="#2563EB" stroke-width="4" marker-end="url(#ab)"/>
+
+  <!-- Step 3: Output -->
+  <rect x="1010" y="422" width="318" height="148" rx="16" fill="#FFFFFF" stroke="#3B82F6" stroke-width="2.2" filter="url(#sh)"/>
+  <text x="1169" y="462" text-anchor="middle" class="card-h" fill="#1E3A8A">Tổng hợp &amp; Báo cáo</text>
+  <text x="1169" y="494" text-anchor="middle" class="card-s">• Đối chiếu 18 tiêu chí CIS</text>
+  <text x="1169" y="522" text-anchor="middle" class="card-s">• Tự bỏ qua dịch vụ chưa tạo</text>
+  <text x="1169" y="550" text-anchor="middle" class="card-s">• Lưu CloudWatch &amp; gửi SNS</text>
+</svg>

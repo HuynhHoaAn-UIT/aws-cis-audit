@@ -13,10 +13,17 @@ IAM_EVENTS = (
     "DetachRolePolicy", "AttachUserPolicy", "DetachUserPolicy",
     "AttachGroupPolicy", "DetachGroupPolicy",
 )
+SG_EVENTS = (
+    "AuthorizeSecurityGroupIngress", "AuthorizeSecurityGroupEgress",
+    "RevokeSecurityGroupIngress", "RevokeSecurityGroupEgress",
+    "CreateSecurityGroup", "DeleteSecurityGroup",
+    "ModifySecurityGroupRules",
+)
 PATTERNS = {
     "5.3": '{$.userIdentity.type="Root" && $.userIdentity.invokedBy NOT EXISTS && $.eventType !="AwsServiceEvent"}',
     "5.4": '{($.eventSource=iam.amazonaws.com) && (' +
            " || ".join(f"($.eventName={name})" for name in IAM_EVENTS) + ')}',
+    "5.10": '{' + " || ".join(f"($.eventName={name})" for name in SG_EVENTS) + '}',
 }
 
 

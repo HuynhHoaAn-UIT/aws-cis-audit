@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760">
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif; }
+      .title { font-size: 28px; font-weight: 800; fill: #0F172A; }
+      .sub { font-size: 16px; font-weight: 500; fill: #475569; }
+      .dir { font-family: "SF Mono", Menlo, Monaco, Consolas, monospace; font-size: 19px; font-weight: 800; fill: #F8FAFC; }
+      .file { font-family: "SF Mono", Menlo, Monaco, Consolas, monospace; font-size: 17px; font-weight: 600; fill: #CBD5E1; }
+      .tree { font-family: "SF Mono", Menlo, Monaco, Consolas, monospace; font-size: 18px; fill: #64748B; }
+      .tag { font-size: 15px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      .win-t { font-family: "SF Mono", Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 700; fill: #94A3B8; }
+    </style>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0F172A" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="760" fill="#FFFFFF"/>
+  <text x="640" y="54" text-anchor="middle" class="title">CẤU TRÚC MÃ NGUỒN DỰ ÁN (MODULAR)</text>
+  <text x="640" y="84" text-anchor="middle" class="sub">Tách module rõ ràng theo trách nhiệm — dễ mở rộng thêm tiêu chí CIS mới</text>
+
+  <!-- macOS Dark Window -->
+  <rect x="52" y="116" width="1176" height="602" rx="20" fill="#0F172A" filter="url(#sh)"/>
+  <!-- Title bar -->
+  <rect x="52" y="116" width="1176" height="48" rx="20" fill="#1E293B"/>
+  <rect x="52" y="144" width="1176" height="20" fill="#1E293B"/>
+  <circle cx="84" cy="140" r="8" fill="#EF4444"/>
+  <circle cx="110" cy="140" r="8" fill="#F59E0B"/>
+  <circle cx="136" cy="140" r="8" fill="#22C55E"/>
+  <text x="640" y="145" text-anchor="middle" class="win-t">aws-cis-audit/</text>
+
+  <!-- Row 1: terraform/ -->
+  <text x="90" y="216" class="dir" fill="#C084FC">terraform/</text>
+  <rect x="690" y="191" width="494" height="36" rx="10" fill="#581C87"/>
+  <text x="937" y="209" class="tag" fill="#F3E8FF">Infrastructure as Code (2 tầng độc lập)</text>
+
+  <text x="90" y="264" class="tree">├──</text>
+  <text x="138" y="264" class="file" fill="#86EFAC">terraform-tri/ · terraform-hoaan/</text>
+  <rect x="690" y="241" width="494" height="34" rx="9" fill="#14532D"/>
+  <text x="937" y="258" class="tag" fill="#DCFCE7">Tầng 1: Hạ tầng Lab (hardened = false / true)</text>
+
+  <text x="90" y="310" class="tree">└──</text>
+  <text x="138" y="310" class="file" fill="#93C5FD">audit-pipeline/</text>
+  <rect x="690" y="287" width="494" height="34" rx="9" fill="#1E3A8A"/>
+  <text x="937" y="304" class="tag" fill="#DBEAFE">Tầng 2: Pipeline Audit (lab_mode = true / false)</text>
+
+  <line x1="88" y1="342" x2="1186" y2="342" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Row 2: lambda/ -->
+  <text x="90" y="388" class="dir" fill="#FB923C">lambda/</text>
+  <rect x="690" y="363" width="494" height="36" rx="10" fill="#7C2D12"/>
+  <text x="937" y="381" class="tag" fill="#FFEDD5">Xử lý Serverless (Python 3.12 · Boto3)</text>
+
+  <text x="90" y="436" class="tree">├──</text>
+  <text x="138" y="436" class="file" fill="#FDE047">audit/  (handler · registry · controls/)</text>
+  <rect x="690" y="413" width="494" height="34" rx="9" fill="#422006"/>
+  <text x="937" y="430" class="tag" fill="#FEF08A">18 tiêu chí CIS + Resource Discovery</text>
+
+  <text x="90" y="482" class="tree">└──</text>
+  <text x="138" y="482" class="file" fill="#DDD6FE">remediation/  (handler · fixes/)</text>
+  <rect x="690" y="459" width="494" height="34" rx="9" fill="#3B0764"/>
+  <text x="937" y="476" class="tag" fill="#EDE9FE">8 module tự động khắc phục sự cố (EDA)</text>
+
+  <line x1="88" y1="514" x2="1186" y2="514" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Row 3: reporting/ -->
+  <text x="90" y="560" class="dir" fill="#F472B6">reporting/ &amp; eventbridge/</text>
+  <rect x="690" y="535" width="494" height="36" rx="10" fill="#831843"/>
+  <text x="937" y="553" class="tag" fill="#FCE7F3">Tổng hợp báo cáo SNS/SES &amp; mẫu rule định kỳ</text>
+
+  <!-- Row 4: tests/ & scripts/ -->
+  <text x="90" y="618" class="dir" fill="#38BDF8">tests/ &amp; scripts/</text>
+  <rect x="690" y="593" width="494" height="36" rx="10" fill="#0C4A6E"/>
+  <text x="937" y="611" class="tag" fill="#E0F2FE">Unit test offline · CI Actions · run_tri_audit.sh</text>
+
+  <!-- Footer hint -->
+  <text x="90" y="684" class="file" fill="#64748B" font-size="15px">Thêm tiêu chí mới: chỉ cần thêm 1 file controls/cis_x_y.py và đăng ký vào registry.py</text>
+</svg>
