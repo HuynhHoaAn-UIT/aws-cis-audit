@@ -32,21 +32,24 @@ def collect(inventory, enabled):
             seen.add(arn)
             trails.setdefault(arn, {"seen_regions": [], "trail": None, "detail_gaps": []})["seen_regions"].append(region)
 
+    lookup_gaps = []
     for arn, item in trails.items():
         parts = trail_arn(arn)
         home = parts[2]
         if home not in scope["regions"]:
-            gaps.append(f"{arn}: Home Region {home} outside selected scope")
+            lookup_gaps.append(f"{arn}: Home Region {home} outside selected scope")
             continue
         if home not in item["seen_regions"]:
-            gaps.append(f"{arn}: Home Region inventory did not corroborate shadow trail")
-        response = inventory.read(gaps, "cloudtrail", "get_trail", home, Name=arn)
+            lookup_gaps.append(f"{arn}: Home Region inventory did not corroborate shadow trail")
+        read_gaps = []
+        response = inventory.read(read_gaps, "cloudtrail", "get_trail", home, Name=arn)
+        lookup_gaps.extend(f"{arn}: {gap}" for gap in read_gaps)
         if response is None:
             continue
         data = response.get("Trail")
         if (not isinstance(data, dict) or data.get("TrailARN") != arn or data.get("HomeRegion") != home
                 or (parts[3] != scope["account"] and data.get("IsOrganizationTrail") is not True)):
-            gaps.append(f"{arn}: GetTrail returned mismatched identity, Home Region or owner")
+            lookup_gaps.append(f"{arn}: GetTrail returned mismatched identity, Home Region or owner")
             continue
         item["trail"] = data
         if {"4.1", "5.5"} & enabled:
@@ -56,7 +59,8 @@ def collect(inventory, enabled):
             if item["selectors"] and item["selectors"].get("TrailARN", arn) != arn:
                 item["selectors"] = None
                 details.append(f"{arn}: GetEventSelectors returned a different ARN")
-    return {"scope": scope, "gaps": gaps, "trails": trails}
+    return {"scope": scope, "gaps": gaps + lookup_gaps, "inventory_gaps": gaps,
+            "trail_lookup_gaps": lookup_gaps, "trails": trails}
 
 
 def all_management(selectors):

@@ -129,9 +129,12 @@ class AuditInventory:
             self.gaps.append("No enabled Regions in audit scope")
 
 
-def audit_result(control, resource, expected, recommendation, observations, findings, gaps, *, manual=False):
+def audit_result(control, resource, expected, recommendation, observations, findings, gaps, *,
+                 manual=False, not_applicable=False):
     scope = resource["scope"]
     status = "FAIL" if findings else "ERROR" if gaps else "MANUAL" if manual else "PASS"
+    if not_applicable and status == "PASS":
+        status = "NOT_VERIFIED"
     identifier = f"account/{scope.get('account') or 'unknown'}"
     evidence = {
         "scope": scope, "expected": expected, "actual": observations,
