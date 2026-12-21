@@ -1,8 +1,4 @@
-"""Audit CIS. AWS Lambda gọi handler(event, context) cho mỗi lần thực thi.
-
-Đọc handler() trước, sau đó theo nhánh 1 (sự kiện) hoặc 2 (lịch).
-Cả hai nhánh trả kết quả về finish_audit() để ghi log và gửi báo cáo.
-"""
+"""AWS Lambda gọi handler() để chọn luồng audit. Cả hai luồng dùng finish_audit() để báo cáo."""
 import json
 import os
 from collections import Counter, defaultdict
@@ -36,21 +32,8 @@ def handler(event, context):
                "securityhub": os.environ.get("AWS_REGION", "")}
     mode, groups = select_groups(event, targets["rds"], targets["trail"])
     log("audit_started", mode=mode, trigger_ref=event.get("id") or event.get("schedule_arn"))
-    scan = None
-
-    # 1. Theo sự kiện: nếu không khớp, groups rỗng nên không gọi API đọc tài nguyên.
-    if mode != "scheduled":
-        rows = audit_configured_groups(groups, targets, context)
-
-    # 2. Theo lịch: tự tìm tài nguyên hoặc dùng cấu hình có sẵn nếu tắt Discovery.
-    else:
-        if discovery_enabled():
-            scan = Discovery(context, log)
-            rows = scan.run()
-        else:
-            rows = audit_configured_groups(groups, targets, context)
-
-    return finish_audit(rows, scan, context, log)
+    run_audit = audit_scheduled if mode == "scheduled" else audit_event
+    return run_audit(groups, targets, context, log)
 
 
 def select_groups(event, db, trail):
@@ -238,7 +221,14 @@ def finish_audit(rows, scan, context, log):
     return result
 
 
-# 1. THEO SỰ KIỆN — EventBridge chuyển sự kiện dịch vụ vào event.
+# 1. AUDIT THEO SỰ KIỆN
+def audit_event(groups, targets, context, log):
+    """Chỉ kiểm tra nhóm đã khớp với sự kiện do EventBridge gửi đến."""
+    # Nếu sự kiện không khớp, groups rỗng nên không đọc tài nguyên và không gửi mail.
+    rows = audit_configured_groups(groups, targets, context)
+    return finish_audit(rows, None, context, log)
+
+
 def select_event_groups(event, db, trail):
     # Ví dụ RDS: SourceIdentifier phải trùng DB_ID. Sau đó read_resource()
     # gọi describe_db_instances để lấy cấu hình hiện tại của đúng DB này.
@@ -266,7 +256,19 @@ def select_event_groups(event, db, trail):
     return "ignored", []
 
 
-# 2. THEO LỊCH — Chỉ dùng Discovery khi mode là scheduled và có bật tự động quét.
+# 2. AUDIT THEO LỊCH
+def audit_scheduled(groups, targets, context, log):
+    """Tự tìm tài nguyên trong phạm vi audit hoặc dùng các mục tiêu đã cấu hình."""
+    scan = None
+    if discovery_enabled():
+        scan = Discovery(context, log)
+        rows = scan.run()
+    else:
+        # Khi tắt Discovery, vẫn kiểm tra các nhóm có tiêu chí được bật.
+        rows = audit_configured_groups(groups, targets, context)
+    return finish_audit(rows, scan, context, log)
+
+
 def discovery_enabled():
     # Keep existing explicitly targeted deployments compatible until updated.
     legacy = any(os.getenv(key) for key in ("DB_ID", "TRAIL_ARN", "ENABLED_CONTROLS"))
