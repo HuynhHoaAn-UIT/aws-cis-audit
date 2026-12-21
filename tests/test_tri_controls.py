@@ -77,11 +77,11 @@ def kms_key_doc(rotation=True, manager="CUSTOMER", state="Enabled", spec_name="S
 
 class ControlTests(unittest.TestCase):
     def test_rds_flags_and_missing_evidence(self):
-        for module, field, expected in (
-                (private, "PubliclyAccessible", False), (multi, "MultiAZ", True)):
+        for module, field, expected, ok_status in (
+                (private, "PubliclyAccessible", False, "PASS"), (multi, "MultiAZ", True, "MANUAL")):
             with self.subTest(control=module.CONTROL_ID):
                 db = {"DBInstanceIdentifier": "lab-db", field: expected}
-                self.assertEqual(module.check(db)[1], "MANUAL")
+                self.assertEqual(module.check(db)[1], ok_status)
                 db[field] = not expected
                 self.assertEqual(module.check(db)[1], "FAIL")
                 for bad in (None, "true", 1):
@@ -174,7 +174,7 @@ class HandlerTests(unittest.TestCase):
         self.assertEqual(reader.call_count, 3)
         self.assertEqual(client.publish.call_count, 1)
         summary = next(row for row in logs if row["action"] == "audit_summary")
-        self.assertEqual(summary["counts"], {"MANUAL": 5, "PASS": 1})
+        self.assertEqual(summary["counts"], {"MANUAL": 4, "PASS": 2})
 
     def test_legacy_defaults_do_not_read_new_services(self):
         def read(group, identifier):
