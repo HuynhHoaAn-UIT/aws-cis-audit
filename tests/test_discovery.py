@@ -167,6 +167,22 @@ class ScheduledDiscovery(AuditFixture, unittest.TestCase):
         kms.describe_key.assert_called_once_with(KeyId="key")
         self.clients["kms"].describe_key.assert_not_called()
 
+    def test_event_controls_override_filters_discovery_and_sns(self):
+        self.clients["rds"].describe_db_instances.return_value = {"DBInstances": [DB]}
+        stdout = io.StringIO()
+        settings = dict(AWS_REGION=REGION, AUDIT_TOPIC_ARN=TOPIC)
+        with patch.dict(os.environ, settings, clear=True), patch("boto3.client", side_effect=self.client), \
+                contextlib.redirect_stdout(stdout):
+            result = handler.handler(
+                {"mode": "scheduled", "controls": "3.2.3"},
+                SimpleNamespace(aws_request_id="controls-filter-test"),
+            )
+        self.assertEqual(result["total"], 1)
+        body = self.message()
+        self.assertIn("[PASS] 3.2.3", body)
+        self.assertNotIn("3.2.4", body)
+        self.assertNotIn("3.2.1", body)
+
     def test_large_result_stays_within_sns_limit(self):
         self.clients["rds"].describe_db_instances.return_value = {
             "DBInstances": [dict(DB, DBInstanceIdentifier=f"instance-{i}") for i in range(850)]}

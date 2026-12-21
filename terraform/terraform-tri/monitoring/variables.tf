@@ -8,7 +8,7 @@ variable "email" {
 
 variable "hardened" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "existing_log_bucket" {

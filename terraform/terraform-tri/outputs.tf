@@ -58,3 +58,23 @@ output "monitoring_alarm_names" {
   description = "Danh sách CloudWatch Alarms đã tạo (rỗng ở Vòng 1, đủ 3 alarm ở Vòng 2)."
   value       = module.monitoring.alarm_names
 }
+
+output "ec2_instance_id" {
+  description = "EC2 Instance ID cho CIS 6.7 (IMDSv2)."
+  value       = module.ec2.instance_id
+}
+
+output "lab_security_group_id" {
+  description = "Security Group lab dùng để test CIS 6.4 và kích hoạt cảnh báo CIS 5.10."
+  value       = module.rds.security_group_id
+}
+
+output "lab_vpc_id" {
+  description = "VPC ID của hạ tầng lab."
+  value       = module.rds.vpc_id
+}
+
+output "log_bucket_name" {
+  description = "S3 Bucket lưu log CloudTrail (test CIS 3.1.1 và 3.1.4)."
+  value       = module.monitoring.log_bucket_name
+}

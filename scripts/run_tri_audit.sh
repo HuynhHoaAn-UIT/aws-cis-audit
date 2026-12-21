@@ -3,16 +3,20 @@ set -euo pipefail
 
 # Chạy Terraform (tuỳ chọn) + gọi Lambda nt542-audit-pipeline + in báo cáo bảng đẹp ra terminal
 # Cách dùng:
-#   ./scripts/run_tri_audit.sh audit              # Chỉ chạy audit (không chạy Terraform) và in kết quả
-#   ./scripts/run_tri_audit.sh round1             # Terraform hardened=false -> chạy audit -> in kết quả
-#   ./scripts/run_tri_audit.sh round2             # Terraform hardened=true  -> chạy audit -> in kết quả
-#   ./scripts/run_tri_audit.sh round2 --tri-only  # Chỉ lọc 6 control của Trí (3.2.3, 3.2.4, 4.6, 5.3, 5.4, 5.10)
+#   ./scripts/run_tri_audit.sh audit                   # Chỉ chạy audit (không chạy Terraform) và in kết quả
+#   ./scripts/run_tri_audit.sh audit --auto-only       # Chỉ lọc các control CIS Automated (bỏ Manual)
+#   ./scripts/run_tri_audit.sh round1                  # Terraform hardened=false -> chạy audit -> in kết quả
+#   ./scripts/run_tri_audit.sh round2                  # Terraform hardened=true  -> chạy audit -> in kết quả
+#   ./scripts/run_tri_audit.sh round2 --tri-only       # Chỉ lọc 6 control của Trí (3.2.3, 3.2.4, 4.6, 5.3, 5.4, 5.10)
 
 MODE="${1:-audit}"
 TRI_ONLY="false"
+AUTO_ONLY="false"
 for arg in "${@:2}"; do
   if [[ "$arg" == "--tri-only" ]]; then
     TRI_ONLY="true"
+  elif [[ "$arg" == "--auto-only" ]]; then
+    AUTO_ONLY="true"
   fi
 done
 
@@ -38,23 +42,31 @@ case "$MODE" in
     echo "==> Bỏ qua Terraform, gọi trực tiếp Lambda audit..."
     ;;
   *)
-    echo "Cách dùng: $0 [audit|round1|round2] [--tri-only]"
+    echo "Cách dùng: $0 [audit|round1|round2] [--tri-only] [--auto-only]"
     exit 1
     ;;
 esac
 
 echo "==> Đang gọi Lambda '$FUNCTION_NAME' (region: $REGION)..."
+PAYLOAD='{"mode":"scheduled"}'
+if [[ "$TRI_ONLY" == "true" && "$AUTO_ONLY" == "true" ]]; then
+  PAYLOAD='{"mode":"scheduled","controls":"3.2.3,4.6"}'
+elif [[ "$TRI_ONLY" == "true" ]]; then
+  PAYLOAD='{"mode":"scheduled","controls":"3.2.3,3.2.4,4.6,5.3,5.4,5.10"}'
+elif [[ "$AUTO_ONLY" == "true" ]]; then
+  PAYLOAD='{"mode":"scheduled","controls":"3.1.1,3.1.4,3.2.1,3.2.2,3.2.3,4.2,4.5,4.6,6.4,6.5,6.7"}'
+fi
 START_MS=$(( $(date +%s) * 1000 - 10000 ))
 OUT_JSON="/tmp/nt542-tri-audit-response.json"
 INVOKE_META="$(aws lambda invoke \
   --region "$REGION" \
   --function-name "$FUNCTION_NAME" \
-  --payload '{"mode":"scheduled"}' \
+  --payload "$PAYLOAD" \
   --cli-binary-format raw-in-base64-out \
   --log-type Tail \
   "$OUT_JSON")"
 
-python3 - "$REPO_ROOT" "$REGION" "$LOG_GROUP" "$START_MS" "$TRI_ONLY" "$OUT_JSON" "$INVOKE_META" <<'PY'
+python3 - "$REPO_ROOT" "$REGION" "$LOG_GROUP" "$START_MS" "$TRI_ONLY" "$AUTO_ONLY" "$OUT_JSON" "$INVOKE_META" <<'PY'
 import base64
 import json
 import re
@@ -64,9 +76,12 @@ import time
 from collections import Counter
 from pathlib import Path
 
-repo_root, region, log_group, start_ms, tri_only_str, out_json_path, invoke_meta_str = sys.argv[1:8]
+repo_root, region, log_group, start_ms, tri_only_str, auto_only_str, out_json_path, invoke_meta_str = sys.argv[1:9]
 tri_only = tri_only_str == "true"
+auto_only = auto_only_str == "true"
 tri_controls = {"3.2.3", "3.2.4", "4.6", "5.3", "5.4", "5.10"}
+# 11 control được gắn nhãn (Automated) trong CIS AWS Foundations Benchmark v7.0.0
+automated_controls = {"3.1.1", "3.1.4", "3.2.1", "3.2.2", "3.2.3", "4.2", "4.5", "4.6", "6.4", "6.5", "6.7"}
 
 sys.path.insert(0, str(Path(repo_root) / "lambda" / "audit"))
 try:
@@ -157,6 +172,8 @@ for r in records:
             continue
         if tri_only and cid not in tri_controls:
             continue
+        if auto_only and (cid not in automated_controls or status == "MANUAL"):
+            continue
         rows.append((cid, status, r.get("resource", ""), r.get("evidence", "")))
 
 if not rows:
@@ -220,7 +237,14 @@ def extract_detail(cid, status, name, note):
 
 counts = Counter(r[1] for r in rows)
 W = 104
-scope_label = "6 CONTROL CỦA TRÍ" if tri_only else "TOÀN BỘ TÀI KHOẢN"
+if tri_only and auto_only:
+    scope_label = "CONTROL AUTOMATED CỦA TRÍ"
+elif tri_only:
+    scope_label = "6 CONTROL CỦA TRÍ"
+elif auto_only:
+    scope_label = "CIS AUTOMATED ONLY"
+else:
+    scope_label = "TOÀN BỘ TÀI KHOẢN"
 
 print("")
 print(f"{CYAN}{BOLD}┌{'─' * (W - 2)}┐{RESET}")
@@ -260,11 +284,14 @@ def print_table(title, items):
     print(f"{DIM}{'─' * W}{RESET}")
 
 
-table_title = (
-    "6 CONTROL PHẠM VI HUỲNH MINH TRÍ (3.2.3, 3.2.4, 4.6, 5.3, 5.4, 5.10)"
-    if tri_only
-    else "KẾT QUẢ KIỂM TOÁN CIS BENCHMARK"
-)
+if tri_only and auto_only:
+    table_title = "CONTROL CIS AUTOMATED PHẠM VI HUỲNH MINH TRÍ (3.2.3, 4.6)"
+elif tri_only:
+    table_title = "6 CONTROL PHẠM VI HUỲNH MINH TRÍ (3.2.3, 3.2.4, 4.6, 5.3, 5.4, 5.10)"
+elif auto_only:
+    table_title = "KẾT QUẢ KIỂM TOÁN CIS BENCHMARK (AUTOMATED ONLY)"
+else:
+    table_title = "KẾT QUẢ KIỂM TOÁN CIS BENCHMARK"
 print_table(table_title, rows)
 print("")
 PY

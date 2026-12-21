@@ -2,6 +2,7 @@ region   = "us-east-1"
 lab_name = "nt542-tri-cis"
 email    = "24521831@gm.uit.edu.vn"
 
-# Vòng 1 (thu bằng chứng FAIL): đặt hardened = false
-# Vòng 2 (sau khắc phục):       đổi hardened = true rồi chạy lại terraform apply
-hardened = false
+# Mặc định hardened = true (tất cả control IaC đạt chuẩn sẵn).
+# Muốn cố ý tạo Vòng 1 FAIL: truyền -var="hardened=false"
+# Muốn chỉ FAIL riêng 4.6 để demo Boto3 auto-remediation: truyền -var="kms_rotation_enabled=false"
+hardened = true

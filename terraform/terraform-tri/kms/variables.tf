@@ -4,7 +4,7 @@ variable "lab_name" {
 
 variable "hardened" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "tags" {

@@ -28,8 +28,17 @@ module "rds" {
 module "kms" {
   source   = "./kms"
   lab_name = var.lab_name
-  hardened = var.hardened
+  hardened = coalesce(var.kms_rotation_enabled, var.hardened)
   tags     = local.common_tags
+}
+
+module "ec2" {
+  source    = "./ec2"
+  lab_name  = var.lab_name
+  vpc_id    = module.rds.vpc_id
+  subnet_id = module.rds.primary_subnet_id
+  hardened  = var.hardened
+  tags      = local.common_tags
 }
 
 module "monitoring" {

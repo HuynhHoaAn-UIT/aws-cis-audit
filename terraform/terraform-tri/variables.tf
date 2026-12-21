@@ -20,9 +20,15 @@ variable "email" {
 }
 
 variable "hardened" {
-  description = "false = cố ý tạo cấu hình FAIL (Vòng 1); true = bật cấu hình khắc phục cho cả 6 control (Vòng 2)."
+  description = "Mặc định true (đạt chuẩn IaC cho 3.2.3, 3.2.4, 4.6, 5.3, 5.4, 5.10); truyền false để giả lập Vòng 1 FAIL."
   type        = bool
-  default     = false
+  default     = true
+}
+
+variable "kms_rotation_enabled" {
+  description = "Ghi đè riêng cho CIS 4.6 (null = theo biến hardened; đặt false nếu chỉ muốn cố ý FAIL 4.6 để demo Boto3 auto-remediation)."
+  type        = bool
+  default     = null
 }
 
 variable "lab_role_name" {

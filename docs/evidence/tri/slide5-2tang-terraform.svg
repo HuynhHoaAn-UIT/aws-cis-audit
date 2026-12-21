@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="760" viewBox="0 0 1400 760">
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif; }
+      .title { font-size: 28px; font-weight: 800; fill: #0F172A; }
+      .sub { font-size: 16px; font-weight: 500; fill: #475569; }
+      .col-h { font-size: 22px; font-weight: 800; }
+      .card-h { font-size: 19px; font-weight: 800; fill: #0F172A; }
+      .card-s { font-size: 16px; font-weight: 500; fill: #334155; }
+      .mono { font-family: "SF Mono", Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 700; }
+      .badge { font-size: 15px; font-weight: 800; fill: #FFFFFF; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="760" fill="#FFFFFF"/>
+  <text x="700" y="54" text-anchor="middle" class="title">TÁCH BIỆT 2 TẦNG TERRAFORM (IaC)</text>
+  <text x="700" y="84" text-anchor="middle" class="sub">Tách rời hạ tầng kiểm thử và hệ thống kiểm toán — chạy độc lập trên mọi tài khoản AWS</text>
+
+  <!-- TẦNG 1: HẠ TẦNG LAB -->
+  <rect x="40" y="122" width="580" height="584" rx="22" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.5"/>
+  <rect x="40" y="122" width="160" height="40" rx="16" fill="#16A34A"/>
+  <text x="120" y="142" class="badge">TẦNG 1</text>
+  <text x="218" y="149" class="col-h" fill="#14532D">Hạ tầng Lab kiểm thử</text>
+
+  <rect x="70" y="186" width="520" height="72" rx="14" fill="#FFFFFF" stroke="#86EFAC" stroke-width="1.8" filter="url(#sh)"/>
+  <text x="330" y="216" text-anchor="middle" class="mono" fill="#166534">terraform/terraform-tri/ · terraform-hoaan/</text>
+  <text x="330" y="244" text-anchor="middle" class="card-s">Dựng RDS · S3 · KMS · CloudTrail · CloudWatch Alarms</text>
+
+  <!-- Toggle hardened = false -->
+  <rect x="70" y="286" width="520" height="160" rx="16" fill="#FFFFFF" stroke="#F87171" stroke-width="2.2" filter="url(#sh)"/>
+  <rect x="92" y="308" width="210" height="36" rx="10" fill="#FEE2E2"/>
+  <text x="197" y="332" text-anchor="middle" class="mono" fill="#B91C1C">hardened = false</text>
+  <text x="322" y="332" class="card-h" fill="#B91C1C">Vòng 1 — Cố ý FAIL</text>
+  <text x="94" y="378" class="card-s">• RDS bật PubliclyAccessible, tắt Multi-AZ</text>
+  <text x="94" y="408" class="card-s">• KMS tắt Key Rotation · Chưa có Metric Filter &amp; Alarm</text>
+
+  <!-- Toggle hardened = true -->
+  <rect x="70" y="472" width="520" height="160" rx="16" fill="#FFFFFF" stroke="#22C55E" stroke-width="2.2" filter="url(#sh)"/>
+  <rect x="92" y="494" width="210" height="36" rx="10" fill="#DCFCE7"/>
+  <text x="197" y="518" text-anchor="middle" class="mono" fill="#15803D">hardened = true</text>
+  <text x="322" y="518" class="card-h" fill="#15803D">Vòng 2 — Đạt chuẩn</text>
+  <text x="94" y="564" class="card-s">• RDS Private + Multi-AZ · KMS bật Auto Rotation</text>
+  <text x="94" y="594" class="card-s">• Tạo đủ Metric Filter + Alarm + SNS Confirmed</text>
+
+  <text x="330" y="676" text-anchor="middle" class="card-s" fill="#166534" font-weight="700">Dọn dẹp toàn bộ chỉ bằng 1 lệnh terraform destroy</text>
+
+  <!-- TẦNG 2: AUDIT PIPELINE -->
+  <rect x="780" y="122" width="580" height="584" rx="22" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.5"/>
+  <rect x="780" y="122" width="160" height="40" rx="16" fill="#2563EB"/>
+  <text x="860" y="142" class="badge">TẦNG 2</text>
+  <text x="958" y="149" class="col-h" fill="#1E3A8A">Pipeline Kiểm toán tự động</text>
+
+  <rect x="810" y="186" width="520" height="72" rx="14" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.8" filter="url(#sh)"/>
+  <text x="1070" y="216" text-anchor="middle" class="mono" fill="#1D4ED8">terraform/audit-pipeline/</text>
+  <text x="1070" y="244" text-anchor="middle" class="card-s">Tự đóng gói ZIP Python · Lambda Audit · EventBridge · SNS</text>
+
+  <!-- Mode lab_mode = false -->
+  <rect x="810" y="286" width="520" height="160" rx="16" fill="#FFFFFF" stroke="#3B82F6" stroke-width="2.2" filter="url(#sh)"/>
+  <rect x="832" y="308" width="210" height="36" rx="10" fill="#DBEAFE"/>
+  <text x="937" y="332" text-anchor="middle" class="mono" fill="#1D4ED8">lab_mode = false</text>
+  <text x="1062" y="332" class="card-h" fill="#1E3A8A">Tài khoản cá nhân</text>
+  <text x="834" y="378" class="card-s">• Tạo IAM Role quyền tối thiểu (Least Privilege)</text>
+  <text x="834" y="408" class="card-s">• EventBridge Scheduler + tùy chọn Auto-Remediation</text>
+
+  <!-- Mode lab_mode = true -->
+  <rect x="810" y="472" width="520" height="160" rx="16" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="2.2" filter="url(#sh)"/>
+  <rect x="832" y="494" width="210" height="36" rx="10" fill="#EDE9FE"/>
+  <text x="937" y="518" text-anchor="middle" class="mono" fill="#6D28D9">lab_mode = true</text>
+  <text x="1062" y="518" class="card-h" fill="#5B21B6">AWS Academy Lab</text>
+  <text x="834" y="564" class="card-s">• Tái sử dụng LabRole có sẵn (không CreateRole)</text>
+  <text x="834" y="594" class="card-s">• Dùng EventBridge Rule thay cho Scheduler Group</text>
+
+  <text x="1070" y="676" text-anchor="middle" class="card-s" fill="#1E3A8A" font-weight="700">1 mã nguồn duy nhất — chạy mượt trên cả 2 môi trường</text>
+
+  <!-- Connector between Tầng 2 -> Tầng 1 -->
+  <line x1="780" y1="414" x2="628" y2="414" stroke="#DC2626" stroke-width="4.5" stroke-dasharray="9,6" marker-end="url(#ar)"/>
+  <rect x="638" y="352" width="128" height="46" rx="10" fill="#FEE2E2" stroke="#FCA5A5" stroke-width="1.5"/>
+  <text x="702" y="372" text-anchor="middle" class="card-s" fill="#B91C1C" font-weight="800">Quét độc lập</text>
+  <text x="702" y="391" text-anchor="middle" class="card-s" fill="#B91C1C" font-size="13px">(Read-Only API)</text>
+</svg>

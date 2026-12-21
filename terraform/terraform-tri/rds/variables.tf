@@ -9,7 +9,7 @@ variable "existing_subnet_ids" {
 
 variable "hardened" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "tags" {

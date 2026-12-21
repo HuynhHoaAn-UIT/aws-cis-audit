@@ -32,8 +32,9 @@ def handler(event, context):
                "monitoring": os.environ.get("AWS_REGION", "")}
     mode, groups = select_groups(event, targets["rds"], targets["trail"])
     log("audit_started", mode=mode, trigger_ref=event.get("id") or event.get("schedule_arn"))
-    run_audit = audit_scheduled if mode == "scheduled" else audit_event
-    return run_audit(groups, targets, context, log)
+    if mode == "scheduled":
+        return audit_scheduled(groups, targets, context, log, controls=event.get("controls"))
+    return audit_event(groups, targets, context, log)
 
 
 def select_groups(event, db, trail):
@@ -257,11 +258,11 @@ def select_event_groups(event, db, trail):
 
 
 # 2. AUDIT THEO LỊCH
-def audit_scheduled(groups, targets, context, log):
+def audit_scheduled(groups, targets, context, log, controls=None):
     """Tự tìm tài nguyên trong phạm vi audit hoặc dùng các mục tiêu đã cấu hình."""
     scan = None
     if discovery_enabled():
-        scan = Discovery(context, log)
+        scan = Discovery(context, log, controls=controls)
         rows = scan.run()
     else:
         # Khi tắt Discovery, vẫn kiểm tra các nhóm có tiêu chí được bật.
@@ -323,7 +324,7 @@ def monitoring_views(inv, trails, gaps):
 class Discovery:
     """run() chọn dịch vụ theo các tiêu chí đang bật, check() lưu kết quả vào self.rows."""
 
-    def __init__(self, context, log):
+    def __init__(self, context, log, controls=None):
         self.log = log
         self.rows = []
         self.inv = AuditInventory(os.environ["AWS_REGION"], os.getenv("AUDIT_REGIONS", ""),
@@ -331,7 +332,12 @@ class Discovery:
                                   getattr(context, "get_remaining_time_in_millis", None))
         self.gaps = list(self.inv.gaps)
         registered = {m.CONTROL_ID for modules in GROUPS.values() for m in modules}
-        requested = {x.strip() for x in os.getenv("AUDIT_DISCOVERY_CONTROLS", "").split(",") if x.strip()}
+        if isinstance(controls, (list, tuple, set)):
+            requested = {str(x).strip() for x in controls if str(x).strip()}
+        elif isinstance(controls, str) and controls.strip():
+            requested = {x.strip() for x in controls.split(",") if x.strip()}
+        else:
+            requested = {x.strip() for x in os.getenv("AUDIT_DISCOVERY_CONTROLS", "").split(",") if x.strip()}
         self.enabled = (requested or registered) & registered
         if requested - registered:
             self.gaps.append("Unknown controls: " + ", ".join(sorted(requested - registered)))
